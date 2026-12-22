@@ -2,8 +2,8 @@
 // No textures but the rugs: plain colours, wood grain and marble by formula, and light baked into the points (open sky, lamps of the evening).
 // The file comes after the city is on the screen and is drawn only while a storey is open.
 import * as T from '../vendor/three.module.js';
-import { HEAD, LIGHT } from './glsl.js?v=9d78bd87';
-import { unpack } from './data.js?v=9d78bd87';
+import { HEAD, LIGHT } from './glsl.js?v=61873f9d';
+import { unpack } from './data.js?v=61873f9d';
 
 const MAX = 3;                          // storeys furnished at once: the open one and those just being covered
 const TURN = `vec3 turn(vec3 q){ return vec3(q.x*uAx.x+q.z*uAx.z,q.y,q.x*uAx.y+q.z*uAx.w); }\n`;

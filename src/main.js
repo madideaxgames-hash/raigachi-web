@@ -1,19 +1,20 @@
 // Raigachi in the browser: a small city engine over three.js (WebGL 2). Data: tools/web_pack.py.
 import * as T from '../vendor/three.module.js';
 import { OrbitControls } from '../vendor/OrbitControls.js';
-import { loadCity } from './data.js?v=9d78bd87';
-import { makeMaterials } from './materials.js?v=9d78bd87';
-import { Pipeline } from './pipeline.js?v=9d78bd87';
-import { Traffic } from './traffic.js?v=9d78bd87';
-import { setTime } from './light.js?v=9d78bd87';
-import { People } from './people.js?v=9d78bd87';
-import { bakeSky } from './skylight.js?v=9d78bd87';
-import { isLite, bakeNoise, parts, breath } from './lite.js?v=9d78bd87';
-import { loadRing, buildRing, ORBIT } from './ring.js?v=9d78bd87';
-import { clearSite, buildTowers, AREA } from './towers.js?v=9d78bd87';
-import { Around } from './around.js?v=9d78bd87';
-import { SHRUBS, shrubGeo } from './shrub.js?v=9d78bd87';
-import { makeCard } from './card.js?v=9d78bd87';
+import { loadCity } from './data.js?v=61873f9d';
+import { makeMaterials } from './materials.js?v=61873f9d';
+import { Pipeline } from './pipeline.js?v=61873f9d';
+import { Traffic } from './traffic.js?v=61873f9d';
+import { setTime } from './light.js?v=61873f9d';
+import { People } from './people.js?v=61873f9d';
+import { bakeSky } from './skylight.js?v=61873f9d';
+import { isLite, bakeNoise, parts, breath } from './lite.js?v=61873f9d';
+import { loadRing, buildRing, ORBIT } from './ring.js?v=61873f9d';
+import { clearSite, buildTowers, AREA } from './towers.js?v=61873f9d';
+import { Around } from './around.js?v=61873f9d';
+import { SHRUBS, shrubGeo } from './shrub.js?v=61873f9d';
+import { makeCard } from './card.js?v=61873f9d';
+import { countStats } from './stats.js?v=61873f9d';
 
 const $ = id => document.getElementById(id), Q = new URLSearchParams(location.search), v = x => ({ value: x }), V3 = (...a) => new T.Vector3(...a);
 const canvas = $('c'), renderer = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false, depth: false });
@@ -293,4 +294,5 @@ for (const [s, rt] of [[main, pipe.main], [refl, pipe.refl], [shSt, pipe.shadow]
 await Promise.all(jobs); $('pro').style.width = '94%'; if (!Q.has('cold')) await warm(main, pipe.main); const t2 = performance.now(); frame(.016); const t3 = performance.now(); $('pro').style.width = '100%'; $('load').classList.add('off'); setTimeout(() => $('load').remove(), 1000); requestAnimationFrame(loop);
 if (towers) towers.flat.load().then(() => { renderer.setRenderTarget(pipe.main); const j = renderer.compileAsync(towers.flat, cam, main); renderer.setRenderTarget(null); return j; }).catch(e => console.error(e));          // the furniture comes when the city is already on the screen
 // for checks from the console: NSC.time(20), NSC.view([x,y,z],[x,y,z]), await NSC.bench()
-window.NSC = { ring, towers, card: home, flat: (id, m, move) => home.open(home.parse(id), m, move), around, site, choose: (t, f, m) => choose(t ? { t: t - 1, f: f - 1 } : null, m), set tree(x) { nearTree = x; for (const t of trees) t.lod.fill(-2); }, trees, load: { data: t1 - t0 | 0, shaders: t2 - t1 | 0, first: t3 - t2 | 0 }, rain(r, now) { setRain(!!r); if (now) { rainK = wetK = r ? .999 : .001; } }, u, scene: main, mat, cam, ctl, pipe, look, tr, renderer, lights, M, frame, time: applyTime, view, set near(x) { nearHouse = x; }, get fps() { return fps; }, lite, bench(n = 40) { const gl = renderer.getContext(), px = new Uint8Array(4), done = () => { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); }; frame(.016); done(); const a = performance.now(); for (let i = 0; i < n; i++) frame(.016); done(); return { ms: +((performance.now() - a) / n).toFixed(2), tris: renderer.info.render.triangles, calls: renderer.info.render.calls, size: [pipe.size.x, pipe.size.y] }; } };
+const stats = home && countStats(home);
+window.NSC = { ring, towers, stats, card: home, flat: (id, m, move) => home.open(home.parse(id), m, move), around, site, choose: (t, f, m) => choose(t ? { t: t - 1, f: f - 1 } : null, m), set tree(x) { nearTree = x; for (const t of trees) t.lod.fill(-2); }, trees, load: { data: t1 - t0 | 0, shaders: t2 - t1 | 0, first: t3 - t2 | 0 }, rain(r, now) { setRain(!!r); if (now) { rainK = wetK = r ? .999 : .001; } }, u, scene: main, mat, cam, ctl, pipe, look, tr, renderer, lights, M, frame, time: applyTime, view, set near(x) { nearHouse = x; }, get fps() { return fps; }, lite, bench(n = 40) { const gl = renderer.getContext(), px = new Uint8Array(4), done = () => { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); }; frame(.016); done(); const a = performance.now(); for (let i = 0; i < n; i++) frame(.016); done(); return { ms: +((performance.now() - a) / n).toFixed(2), tris: renderer.info.render.triangles, calls: renderer.info.render.calls, size: [pipe.size.x, pipe.size.y] }; } };
