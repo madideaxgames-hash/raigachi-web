@@ -129,7 +129,7 @@ const fwd = V3(); function grassPlace(cam) { cam.getWorldDirection(fwd); const y
   add(b2, m, main); add(b1, m, refl); add(b1, d, [shSt, shFar]); const G = { position: 'p', aN: 'n', aC: 'c' }; add(city.geo('tower.glass', G), mat.tglass(tu), [main, refl]); add(city.geo('tower.pool', G), mat.pool(tu), main); }
 
 // the client's towers ---------------------------------------------------------------------------------------------------
-const towers = site && buildTowers({ u, mat, main, refl, ground: under, around, shSt, shFar, lite, inst }), tops = towers ? towers.towers.map(t => V3(t.x, t.top + 10, t.z)) : [];
+const towers = site && buildTowers({ u, mat, main, refl, ground: under, around, shSt, shFar, lite, inst }), tops = towers ? towers.towers.map(t => V3(t.x, t.top + 22, t.z)) : [];
 
 // street lamps, lights over doors ------------------------------------------------------------------------------------
 const lights = [], PA = [['iA', 4, 0], ['iS', 3, 4], ['iId', 1, 7], ['iC', 4, 8]];
@@ -183,7 +183,7 @@ function rainStep(dt) {
 const skyM = mat.sky({}); add(new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)), skyM, [main, refl], 10);
 pipe.onCamera = c => { u.uInvVP.value.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse).invert(); skyM.uniformsNeedUpdate = true; };
 const cam = new T.PerspectiveCamera(32, 1, .8, 2200); cam.position.set(-150, 175, 330); const ctl = new OrbitControls(cam, canvas);
-Object.assign(ctl, { enableDamping: true, dampingFactor: .07, minDistance: 9, maxDistance: 900, maxPolarAngle: 1.53, zoomToCursor: true, rotateSpeed: .55, autoRotate: true, autoRotateSpeed: .35 }); ctl.target.set(-20, 6, 8); if (towers) { const k = innerWidth < innerHeight ? 1.12 : 1; ctl.target.set(-2, 40, 24); cam.position.set(-2 - 150 * k, 40 + 24 * k, 24 + 148 * k); }
+Object.assign(ctl, { enableDamping: true, dampingFactor: .07, minDistance: 9, maxDistance: 900, maxPolarAngle: 1.53, zoomToCursor: true, rotateSpeed: .55, autoRotate: true, autoRotateSpeed: .35 }); ctl.target.set(-20, 6, 8); if (towers) { const k = innerWidth < innerHeight ? 1.12 : 1.1, y = innerWidth < innerHeight ? 42 : 46; ctl.target.set(-2, y, 24); cam.position.set(-2 - 150 * k, y + 24 * k, 24 + 148 * k); }      // the tips of the masts are in the picture
 const stopSpin = () => { ctl.autoRotate = false; }; canvas.addEventListener('pointerdown', stopSpin); canvas.addEventListener('wheel', stopSpin, { passive: true });
 if (matchMedia('(prefers-reduced-motion: reduce)').matches) stopSpin();
 const lastSun = V3(); let time = +(Q.get('t') ?? 16.4), play = false, sunKey = V3(), region = null; const clock = $('clock'), slider = $('time');
@@ -195,8 +195,8 @@ const setPlay = p => { play = p; $('ico').setAttribute('d', p ? 'M4 2h4v14H4zM10
 // a storey of the towers under the finger ------------------------------------------------------------------------------
 const tag = $('tag'), ray = new T.Raycaster(), m2 = new T.Vector2(); let tagOn = false, tagK = 0, fly = null, down = null, fingers = 0, mouse = null;
 function choose(p, move = true) {
-  const was = towers.pick; towers.set(p); tagOn = !!p; tag.inert = !p; if (!p) { if (was && move && cam.position.distanceTo(ctl.target) < 50) flyTo(ctl.target.clone(), 62, .42); return; } tag.classList.remove('hint'); const t = towers.towers[p.t], w = towers.where(p); $('floor').textContent = `${p.f + 1} этаж`;
-  $('facts').textContent = `Башня ${p.t + 1} · ` + (p.f ? `высота ${Math.round(w.y)} м · ${AREA} м²` : 'вход и лобби'); $('up').disabled = p.f >= t.n - 1; $('dn').disabled = p.f <= 0; if (!move) return; stopSpin();
+  const was = towers.pick; towers.set(p); tagOn = !!p; tag.inert = !p; if (!p) { if (was && move && cam.position.distanceTo(ctl.target) < 50) flyTo(ctl.target.clone(), 62, .42); return; } tag.classList.remove('hint'); const t = towers.towers[p.t], w = towers.where(p); $('floor').textContent = `Floor ${p.f + 1}`;
+  $('facts').textContent = `Tower ${p.t + 1} · ` + (p.f ? `${Math.round(w.y)} m high · ${AREA} m²` : 'entrance and lobby'); $('up').disabled = p.f >= t.n - 1; $('dn').disabled = p.f <= 0; if (!move) return; stopSpin();
   // fly nearer; look a little from above, not through the other tower
   const o = towers.towers[1 - p.t], d = V3().subVectors(cam.position, ctl.target), l = d.length(), fit = p.f ? cam.aspect < 1 ? 47 : 37 : cam.aspect < 1 ? 84 : 60; let h = Math.atan2(d.z, d.x); const q = Math.atan2(o.z - w.z, o.x - w.x), s = Math.atan2(Math.sin(h - q), Math.cos(h - q)); if (Math.abs(s) < .85) h = q + (s < 0 ? -.85 : .85);
   flyTo(V3(w.x, w.y + (p.f ? -1.5 : 3), w.z), p.f ? Math.min(Math.max(l, 24), fit) : Math.min(Math.max(l, 50), fit), p.f ? Math.min(Math.max(Math.asin(d.y / l), .58), .70) : Math.min(Math.max(Math.asin(d.y / l), .30), .56), h);
@@ -266,7 +266,7 @@ function frame(dt) {
 }
 function loop(now) {
   requestAnimationFrame(loop); const dt = Math.min((now - last) / 1000, .1); last = now; frame(dt); frames++; acc += dt;
-  if (acc > .5) { fps = frames / acc; frames = 0; acc = 0; if (!stat.hidden) stat.textContent = `${fps.toFixed(0)} к/с · ${(renderer.info.render.triangles / 1e6).toFixed(1)} млн треуг. · ${renderer.info.render.calls} вызовов · x${scale.toFixed(2)}`;
+  if (acc > .5) { fps = frames / acc; frames = 0; acc = 0; if (!stat.hidden) stat.textContent = `${fps.toFixed(0)} fps · ${(renderer.info.render.triangles / 1e6).toFixed(1)} M triangles · ${renderer.info.render.calls} draw calls · x${scale.toFixed(2)}`;
     slow = fps < 38 ? slow + 1 : 0; if (slow > 4 && scale > .7 && !document.hidden && !Q.has('dpr')) { scale *= .85; slow = 0; size(); } }     // a weak card gets fewer pixels
 }
 const jobs = [], view = (p, t) => { stopSpin(); cam.position.set(...p); ctl.target.set(...t); ctl.update(); };

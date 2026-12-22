@@ -1,15 +1,15 @@
 <!doctype html>
-<html lang="ru">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="dark">
-<title>Райгачи</title>
+<title>Raigachi</title>
 <link rel="icon" href="data:,">
 <style>
-  :root { color-scheme: dark; --ink: #fff; --dim: rgba(255,255,255,.66); --line: rgba(255,255,255,.18); --lamp: #ffb45e; }
+  :root { color-scheme: dark; --ink: #fff; --dim: rgba(255,255,255,.66); }
   * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; background: #14171c; color: var(--ink); overflow: hidden; font: 15px/1.35 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
+  html, body { margin: 0; height: 100%; background: #000; color: var(--ink); overflow: hidden; font: 15px/1.35 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
   canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
   canvas:active { cursor: grabbing; }
   /* only the layout: the glass itself is drawn by the engine (pipeline.js) */
@@ -20,6 +20,7 @@
   button:disabled { opacity: .35; cursor: default; }
   button { font: inherit; color: inherit; background: none; border: 0; border-radius: 22px; height: 44px; min-width: 44px; padding: 0; display: grid; place-items: center; flex: none; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: background .2s; }
   @media (hover: hover) { button:hover { background: rgba(255,255,255,.13); } }
+  @media (max-width: 385px) { #tag { padding: 0 4px 0 18px; gap: 0; } #tag button { min-width: 38px; } }
   button:active { background: rgba(255,255,255,.2); }
   button:focus-visible, input:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; border-radius: 22px; }
   svg { width: 18px; height: 18px; fill: currentColor; filter: brightness(1.7) drop-shadow(0 1px 2px rgba(0,0,0,.35)); }      /* brightness: the dark mode of Samsung's browser greys white icons */
@@ -29,10 +30,10 @@
   #time::-webkit-slider-runnable-track { height: 4px; } #time::-moz-range-track { height: 4px; background: none; }      /* the line is in the glass */
   #time::-webkit-slider-thumb { appearance: none; width: 20px; height: 20px; margin-top: -8px; border-radius: 50%; background: var(--ink); box-shadow: 0 1px 5px rgba(0,0,0,.35); }
   #time::-moz-range-thumb { width: 20px; height: 20px; border: 0; border-radius: 50%; background: var(--ink); box-shadow: 0 1px 5px rgba(0,0,0,.35); }
-  #load { position: fixed; inset: 0; display: grid; place-items: center; background: #14171c; transition: opacity .8s; z-index: 2; }
+  #load { position: fixed; inset: 0; display: grid; place-items: center; background: #000; transition: opacity .8s; z-index: 2; }
   #load.off { opacity: 0; pointer-events: none; }
-  #load p { margin: 0 0 12px; font-size: 19px; } #load div div { width: 220px; height: 3px; background: var(--line); border-radius: 2px; overflow: hidden; }
-  #load i { display: block; height: 100%; width: 0; background: var(--lamp); }
+  #load p { margin: 0 0 12px; font-size: 19px; } #load div div { width: 220px; height: 3px; background: #4a4a4a; border-radius: 2px; overflow: hidden; }
+  #load i { display: block; height: 100%; width: 0; background: #fff; }
   #stat { position: fixed; left: 14px; top: 12px; font-size: 13px; color: var(--dim); font-variant-numeric: tabular-nums; pointer-events: none; }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
   #credits { position: fixed; right: 12px; top: calc(10px + env(safe-area-inset-top)); font-size: 11px; color: rgba(255,255,255,.62); text-shadow: 0 0 3px rgba(0,0,0,.6); }
@@ -41,22 +42,22 @@
 <script type="importmap">{"imports": {"three": "./vendor/three.module.js"}}</script>
 </head>
 <body>
-<canvas id="c" aria-label="Квартал Райгачи в 3D: тяните, чтобы повернуть, колесо приближает"></canvas>
+<canvas id="c" aria-label="Raigachi district in 3D: drag to rotate, scroll to zoom"></canvas>
 <div id="credits"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a> · <a href="https://docs.overturemaps.org/attribution/" target="_blank" rel="noopener">Overture Maps</a> · <a href="https://s2maps.eu" target="_blank" rel="noopener">Sentinel-2 cloudless 2016, EOX</a></div>
 <div id="stat" hidden></div>
 <div id="tag" class="hint" role="status" hidden>
-  <div><b id="floor">Нажмите на любой этаж башни</b><span id="facts"></span></div>
-  <button id="dn" aria-label="Этаж ниже"><svg viewBox="0 0 18 18"><path d="M4 6.500l5 5 5-5"/></svg></button>
-  <button id="up" aria-label="Этаж выше"><svg viewBox="0 0 18 18"><path d="M4 11.500l5-5 5 5"/></svg></button>
-  <button id="shut" aria-label="Закрыть"><svg viewBox="0 0 18 18"><path d="M4.500 4.500l9 9M13.500 4.500l-9 9"/></svg></button>
+  <div><b id="floor">Tap any floor of a tower</b><span id="facts"></span></div>
+  <button id="dn" aria-label="Floor below"><svg viewBox="0 0 18 18"><path d="M4 6.500l5 5 5-5"/></svg></button>
+  <button id="up" aria-label="Floor above"><svg viewBox="0 0 18 18"><path d="M4 11.500l5-5 5 5"/></svg></button>
+  <button id="shut" aria-label="Close"><svg viewBox="0 0 18 18"><path d="M4.500 4.500l9 9M13.500 4.500l-9 9"/></svg></button>
 </div>
 <div id="bar">
-  <button id="play" aria-label="Ход времени"><svg viewBox="0 0 18 18"><path id="ico" d="M4 2l12 7-12 7z"/></svg></button>
-  <input id="time" type="range" min="0" max="24" step="0.02" value="16.4" aria-label="Время суток">
-  <button id="clock" aria-label="День, закат, ночь" title="День, закат, ночь">16:24</button>
-  <button id="rain" aria-pressed="false" aria-label="Дождь" title="Дождь"><svg viewBox="0 0 18 18"><path d="M9 1.5c3 3.9 5 6.600 5 9.300a5 5 0 0 1-10 0C4 8.100 6 5.400 9 1.500z"/></svg></button>
+  <button id="play" aria-label="Play time"><svg viewBox="0 0 18 18"><path id="ico" d="M4 2l12 7-12 7z"/></svg></button>
+  <input id="time" type="range" min="0" max="24" step="0.02" value="16.4" aria-label="Time of day">
+  <button id="clock" aria-label="Day, sunset, night" title="Day, sunset, night">16:24</button>
+  <button id="rain" aria-pressed="false" aria-label="Rain" title="Rain"><svg viewBox="0 0 18 18"><path d="M9 1.5c3 3.9 5 6.600 5 9.300a5 5 0 0 1-10 0C4 8.100 6 5.400 9 1.500z"/></svg></button>
 </div>
-<div id="load"><div><p>Райгачи</p><div><i id="pro"></i></div></div></div>
+<div id="load"><div><p>Raigachi</p><div><i id="pro"></i></div></div></div>
 <script type="module" src="./src/main.js"></script>
 </body>
 </html>

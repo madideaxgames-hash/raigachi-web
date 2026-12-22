@@ -7,6 +7,7 @@ import { HEAD, LIGHT, NOISE, WATER } from './glsl.js';
 import { AROUND } from './around.js';
 import { openFlat } from './flat.js';
 import { plant } from './shrub.js';
+import { buildAntennas } from './antenna.js';
 
 const R = 6.5, AX = 4.5, AZ = 2, PER = 4 * AX + 4 * AZ + 2 * Math.PI * R, LIFT = 16, BASE = .42;          // the plan: a rounded 22 x 17 m rectangle
 export const AREA = Math.round((2 * (AX + R)) * (2 * (AZ + R)) - (4 - Math.PI) * R * R);
@@ -31,7 +32,7 @@ class Mesh {
   constructor() { this.p = []; this.o = []; this.y = []; this.m = []; this.i = []; this.n = 0; }
   v(q, s, o, w, t, y, h, k, b, m) { this.p.push(...q); this.o.push(s, o, w, t); this.y.push(y, h, k, b); this.m.push(...m); return this.n++; }
   strip(N, k, a, b, m) { let c, d; for (let i = 0; i <= N; i++) { const s = i / N, q = outline(s), e = this.v(q, s, a[0], a[1], 0, a[3], a[4], k, a[2], m), f = this.v(q, s, b[0], b[1], 0, b[3], b[4], k, b[2], m); if (i) this.i.push(c, e, d, d, e, f); c = e; d = f; } }
-  disc(N, k, o, y, h, m) { const c = this.v([0, 0, 0, 0], .5, 0, 0, 0, y, h, k, 0, m); let l; for (let i = 0; i <= N; i++) { const s = i / N, e = this.v(outline(s), s, o, 0, 0, y, h, k, 1, m); if (i) this.i.push(c, l, e); l = e; } }
+  disc(N, k, o, y, h, m) { const c = this.v([0, 0, 0, 0], .5, 0, 0, 0, y, h, k, 1, m); let l; for (let i = 0; i <= N; i++) { const s = i / N, e = this.v(outline(s), s, o, 0, 0, y, h, k, 1, m); if (i) this.i.push(c, l, e); l = e; } }
   battens(N) { const W = .05, a = -.05, b = -.28; for (let j = 0; j < N; j++) { const s = (j + .5) / N, q = outline(s); for (const [o0, t0, o1, t1, m] of [[a, -W, a, W, [1, 0, 0]], [b, -W, a, -W, [0, -1, 0]], [a, W, b, W, [0, 1, 0]]]) { const e = [this.v(q, s, o0, 1, t0, 0, 0, 4, 0, m), this.v(q, s, o1, 1, t1, 0, 0, 4, 0, m), this.v(q, s, o1, 1, t1, 0, 1, 4, 0, m), this.v(q, s, o0, 1, t0, 0, 1, 4, 0, m)]; this.i.push(e[0], e[1], e[2], e[0], e[2], e[3]); } } }
   done() { const g = new T.BufferGeometry(); for (const [k, a, n] of [['aP', this.p, 4], ['aO', this.o, 4], ['aY', this.y, 4], ['aM', this.m, 3]]) g.setAttribute(k, new T.Float32BufferAttribute(a, n)); g.setIndex(this.i); return g; }
 }
@@ -118,7 +119,7 @@ ${ROOM}${PANE}void main(){ gLag=vG.z; int p=vK.x; vec3 N=normalize(vN), c=vec3(.
       float in_=max(abs(d+1.6)-1.5,0.), k=abs(vS.x)<5.?0.:1.; if(vS.y>0.&&k<.5){ vec2 b=vec2(vS.x,vS.y-6.9); float e2=max(abs(b.x)-4.5,abs(b.y)-1.5); if(e2<0.){ o=vec4(pool(b,vec2(4.5,1.5),vP,uAx),1.); return; } else if(e2<.3) c=vec3(.62,.60,.56)*mix(1.,.72+.28*smoothstep(0.,.05,abs(fract(max(abs(b.x)-4.5,0.)>0.?b.y/.75:b.x/.75)-.5)),1.-clamp(px*12.,0.,1.)); }
       else if(in_<=0.&&abs(abs(vS.x)-5.4)>.5){ c=mix(vec3(.085,.135,.028),vec3(.15,.185,.050),vn(vP.xz*2.))*(.8+.4*h1(floor(vP.xz*18.))); rough=.95; } } }
   else if(p==8){ c=vec3(.42,.40,.37); e=c*vec3(1.,.74,.46)*uLampOn*.25; }
-  else c=vec3(.30,.29,.27)*(.9+.2*fbm3(vP.xz));
+  else { c=vec3(.30,.29,.27)*(.9+.2*fbm3(vP.xz)); vec2 q=vS.xy-vec2(vB.w<.5?-2.5:2.4,.1); e=c*vec3(1.,.62,.32)*uLampOn*1.5*exp(-dot(q,q)*.16); }      // the lamps at the foot of the mast (antenna.js)
   if(vG.x>.001) e+=vec3(1.,.50,.14)*vG.x*mix(5.,1.5,uNight)*(p==0||p==6?1.:p==2||p==1?.10:.03);
   o=vec4(lit(vP,Surf(c,N,rough,spec,ao,0.,e)),1.); }`;
 const RAIL_F = HEAD + LIGHT + AROUND + COAT + `in vec3 vP, vN, vS, vR; flat in ivec2 vK; flat in vec4 vB; flat in vec3 vG; in vec2 vT; out vec4 o; const float PERIM=${PER.toFixed(4)};
@@ -170,13 +171,14 @@ export function buildTowers({ u, mat, main, refl, ground, around, shSt, shFar, l
   { const p = []; for (const [s, y] of [[SITE, .16], [LAWN, .10]]) { const [a, c] = s.u, [d, e] = s.v; p.push(a, y, d, a, y, e, c, y, e, a, y, d, c, y, e, c, y, d); for (const [x0, z0, x1, z1] of [[a, d, c, d], [c, d, c, e], [c, e, a, e], [a, e, a, d]]) p.push(x0, y, z0, x1, y, z1, x1, -.5, z1, x0, y, z0, x1, -.5, z1, x0, -.5, z0); }
     const yg = new T.BufferGeometry(); yg.setAttribute('position', new T.Float32BufferAttribute(p, 3)); put(yg, mat.mk(YARD_V, YARD_F, { ...ax, uBeds: v(BEDS.map(q => new T.Vector4(...q))) }, two), [main, ground]); }
 
+  const aerial = buildAntennas({ mat, ax, main, refl, shadow: shSt, ball: new T.Sphere(new T.Vector3(mid[0], 98, mid[1]), 48) }), roofs = () => TOWERS.forEach((t, k) => { const o = (t.first + t.n) * S; aerial.at(k, D[o], D[o + 1] + 3.1 + D[o + 3], D[o + 2], D[o + 10]); }); mirrored.push(...aerial.mirrored); roofs();
   const was = new Float32Array(list.length); let pick = null, hover = -1, moving = false, late = false, seen = [];        // was: the lifts when the shadow map was drawn
   const at = (t, y) => { for (let i = t.first + t.n; i >= t.first; i--) if (y >= D[i * S + 1] + D[i * S + 3] - .3) return i; return t.first; }, one = i => i < 0 ? null : { t: list[i].t, f: Math.min(list[i].f, TOWERS[list[i].t].n - 1) };
   around.place(TOWERS);
   return {
     towers: TOWERS, mirrored, flat: pm, coat: ax.uCoat.value, get pick() { return pick; }, get moving() { return moving; }, top: Math.max(...TOWERS.map(t => t.top)),
     // the storey at a point of the picture (world metres), or null
-    hit(p) { for (const t of TOWERS) { const [a, c] = local(p.x - t.x, p.z - t.z); if (sdf(a, c) < 3.4 && p.y > .5 && p.y < t.top + LIFT + 1) return one(at(t, p.y)); } return null; },
+    hit(p) { for (const t of TOWERS) { const [a, c] = local(p.x - t.x, p.z - t.z); if (sdf(a, c) < 3.4 && p.y > .5 && p.y < t.top + LIFT + 17) return one(at(t, p.y)); } return null; },
     // the same for a ray, without what stands in front: only for the mouse passing over
     ray(o, d) { for (let l = 0, i = 0; i < 90; i++) { const x = o.x + d.x * l, y = o.y + d.y * l, z = o.z + d.z * l; let m = 1e9; for (const t of TOWERS) { const [a, c] = local(x - t.x, z - t.z), s = Math.max(sdf(a, c) - 2.2, y - t.top - LIFT, -y); if (s < .1) return y < .5 ? null : one(at(t, y)); m = Math.min(m, s); } if (y < 0 && d.y < 0 || l > 900) break; l += m; } return null; },
     set(p) { pick = p; }, over(p) { hover = p ? TOWERS[p.t].first + p.f : -1; },
@@ -186,12 +188,12 @@ export function buildTowers({ u, mat, main, refl, ground, around, shSt, shFar, l
       list.forEach((l, i) => { const o = i * S, want = pick?.f && l.t === pick.t && l.f > pick.f ? LIFT : 0, d = want - D[o + 3]; if (d) { D[o + 3] = Math.abs(d) < .004 ? want : D[o + 3] + d * k; ch = moving = true; }
         const w = i === sel ? 1 : i === hover ? .4 : 0, e = w - D[o + 8]; if (e) { D[o + 8] = Math.abs(e) < .004 ? w : D[o + 8] + e * k * 1.6 * (dt > .06 ? .6 : 1); ch = true; } const open = i === sel && l.f > 0 || i < TOWERS[l.t].first + TOWERS[l.t].n && D[o + S + 3] - D[o + 3] > .5 ? 1 : 0; if (D[o + 9] !== open) { D[o + 9] = open; ch = true; } });
       seen = []; list.forEach((l, i) => { if (D[i * S + 9] > .5) seen.push(i); }); const gap = i => i === sel ? 99 : D[i * S + S + 3] - D[i * S + 3]; if (seen.length > 1) seen.sort((i, j) => gap(j) - gap(i));         // the storey left behind keeps its furniture until it is covered
-      pm.show(seen.map(i => { const o = i * S; return [D[o], D[o + 1] + D[o + 3], D[o + 2], Math.floor(D[o + 1])]; })); if (ch) { b.clearUpdateRanges(); b.needsUpdate = true; }
+      pm.show(seen.map(i => { const o = i * S; return [D[o], D[o + 1] + D[o + 3], D[o + 2], Math.floor(D[o + 1])]; })); if (ch) { b.clearUpdateRanges(); b.needsUpdate = true; roofs(); }
     },
     // after the shadows of a frame; drawn: the map is new
     shaded(drawn) {
       if (drawn) list.forEach((l, i) => { was[i] = D[i * S + 3]; }); if (!moving && !late) return; late = false;
-      list.forEach((l, i) => { const d = was[i] - D[i * S + 3]; if (d) late = true; D[i * S + 10] = d; }); b.clearUpdateRanges(); b.needsUpdate = true; pm.lag(seen.map(i => D[i * S + 10]));
+      list.forEach((l, i) => { const d = was[i] - D[i * S + 3]; if (d) late = true; D[i * S + 10] = d; }); roofs(); b.clearUpdateRanges(); b.needsUpdate = true; pm.lag(seen.map(i => D[i * S + 10]));
     },
   };
 }

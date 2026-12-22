@@ -1,15 +1,15 @@
-# Райгачи: две башни в браузере
+# Raigachi: two towers in the browser
 
-3D-район с двумя башнями на 25 и 20 этажей. Каждый этаж открывается нажатием. Есть день, закат, ночь и дождь.
+A 3D district with two towers of 25 and 20 floors. Tap any floor to open it. There is day, sunset, night and rain.
 
-Это готовая статическая страница: положите папку на любой хостинг и откройте `index.html` по адресу сайта. С диска двойным щелчком она не запустится.
+This is a finished static page: put the folder on any web hosting and open `index.html` at the address of the site. It does not start from the disk with a double click.
 
-Планировка этажа, площадь и высоты башен условные.
+The floor plan, the area and the heights of the towers are only an example.
 
-## Данные
+## Data
 
-- Дома и дороги: © участники OpenStreetMap, Overture Maps (ODbL).
-- Цвет земли: Sentinel-2 cloudless, https://s2maps.eu, EOX IT Services GmbH (содержит изменённые данные Copernicus Sentinel 2016), CC BY 4.0, изменено.
-- Движок рисует через three.js, лицензия MIT (`vendor/three.LICENSE`).
+- Houses and roads: © OpenStreetMap contributors, Overture Maps (ODbL).
+- Ground colours: Sentinel-2 cloudless, https://s2maps.eu, by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2016), CC BY 4.0, modified.
+- The engine draws with three.js, MIT license (`vendor/three.LICENSE`).
 
-Подпись об источниках в углу страницы должна оставаться. Права на 3D-модели принадлежат их авторам.
+The credits in the corner of the page must stay. The rights to the 3D models belong to their authors.
