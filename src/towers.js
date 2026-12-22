@@ -5,8 +5,9 @@
 import * as T from '../vendor/three.module.js';
 import { HEAD, LIGHT, NOISE } from './glsl.js';
 import { AROUND } from './around.js';
+import { openFlat } from './flat.js';
 
-const R = 6.5, AX = 4.5, AZ = 2, PER = 4 * AX + 4 * AZ + 2 * Math.PI * R, LIFT = 11, BASE = .42;          // the plan: a rounded 22 x 17 m rectangle
+const R = 6.5, AX = 4.5, AZ = 2, PER = 4 * AX + 4 * AZ + 2 * Math.PI * R, LIFT = 16, BASE = .42;          // the plan: a rounded 22 x 17 m rectangle
 export const AREA = Math.round((2 * (AX + R)) * (2 * (AZ + R)) - (4 - Math.PI) * R * R);
 const ANG = Math.atan2(5.62, 85.18), U = [Math.cos(ANG), Math.sin(ANG)], V = [-U[1], U[0]];                // the site lies along the main road
 const web = (a, b) => [a * U[0] + b * V[0], a * U[1] + b * V[1]], local = (x, z) => [x * U[0] + z * U[1], x * V[0] + z * V[1]];
@@ -125,28 +126,6 @@ void main(){ vec3 N=normalize(vN), W=vP-cameraPosition; float dist=length(W); W/
   vec3 body=amb*vec3(.20,.27,.25)+vR*.05; float al=.07+edge*.35, k=max(post*.85,foot*.9); vec3 c=mix(S*F+body*al,mix(vec3(.05,.045,.04),vec3(.17,.155,.14),foot)*(amb*.7+vR*.5),k); al=mix(F+al*(1.-F),1.,k);
   float fg=1.-exp(-dist*uFog*exp(-max(vP.y,0.)*.012)); o=vec4(mix(c,mix(uHorizon,uVoid,.35)*al,fg),clamp(al,0.,1.)); }`;
 
-// what is inside the open storey: walls and furniture as painted boxes; the paint of the floor by place
-const PLAN_V = HEAD + `uniform vec4 uAx, uIn; in vec3 position; in vec4 aN, aC; out vec3 vP, vN, vC; out vec2 vQ; void main(){ vec3 q=position; q.y*=uIn.w; vQ=q.xz; vP=uIn.xyz+vec3(q.x*uAx.x+q.z*uAx.z,q.y,q.x*uAx.y+q.z*uAx.w); vec3 n=aN.xyz/127.; vN=vec3(n.x*uAx.x+n.z*uAx.z,n.y,n.x*uAx.y+n.z*uAx.w); vC=aC.rgb; gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }`;
-const PLAN_F = HEAD + LIGHT + `in vec3 vP, vN, vC; in vec2 vQ; out vec4 o;
-void main(){ vec3 N=normalize(vN), c=vC; vec2 a=abs(vQ); if(c.r<.01){ if(a.x<4.9&&a.y<3.9) c=vec3(.36,.345,.32); else { float k=vQ.x*vQ.y>0.?1.:0.; vec2 w=vec2(vQ.x*.9,vQ.y*6.); c=mix(vec3(.46,.31,.18),vec3(.40,.25,.135),k)*(.88+.24*h1(floor(w+vec2(floor(w.y)*.37,0.)))); } }
-  vec3 V=normalize(cameraPosition-vP); vec3 e=c*mix(vec3(.30,.28,.25)*max(uSunDir.y,.2),vec3(1.,.72,.44)*.62,uLampOn); o=vec4(lit(vP,Surf(c,N,.8,.15,1.,0.,e)),1.); }`;
-function plan() {
-  const p = [], n = [], c = [], quad = (a, b, d, e, m, k) => { for (const q of [a, b, d, a, d, e]) { p.push(...q); n.push(m[0] * 127, m[1] * 127, m[2] * 127, 0); c.push(...k.map(x => x * 255), 255); } };
-  const box = (x0, z0, x1, z1, h, k, y = 0, top = k) => { for (const sx of [1, -1]) for (const sz of [1, -1]) { const X = [x0 * sx, x1 * sx].sort((a, b) => a - b), Z = [z0 * sz, z1 * sz].sort((a, b) => a - b), Y = y + h;
-    quad([X[0], Y, Z[0]], [X[0], Y, Z[1]], [X[1], Y, Z[1]], [X[1], Y, Z[0]], [0, 1, 0], top); quad([X[0], y, Z[1]], [X[1], y, Z[1]], [X[1], Y, Z[1]], [X[0], Y, Z[1]], [0, 0, 1], k); quad([X[1], y, Z[0]], [X[0], y, Z[0]], [X[0], Y, Z[0]], [X[1], Y, Z[0]], [0, 0, -1], k);
-    quad([X[1], y, Z[1]], [X[1], y, Z[0]], [X[1], Y, Z[0]], [X[1], Y, Z[1]], [1, 0, 0], k); quad([X[0], y, Z[0]], [X[0], y, Z[1]], [X[0], Y, Z[1]], [X[0], Y, Z[0]], [-1, 0, 0], k); } };
-  const cut = (x0, z0, x1, z1) => { let t = 1; while (t > 0 && sdf(x0 + (x1 - x0) * t, z0 + (z1 - z0) * t) > -.22) t -= .004; return t; }, WALL = [.60, .575, .53], CUT = [.10, .085, .075], H = 1.5;       // the walls are cut at this height, as on a plan
-  const wx = (x0, x1, z, w = .06) => box(x0, z - w, x0 + (x1 - x0) * cut(x0, z, x1, z), z + w, H, WALL, 0, CUT), wz = (x, z0, z1, w = .06) => box(x - w, z0, x + w, z0 + (z1 - z0) * cut(x, z0, x, z1), H, WALL, 0, CUT);
-  box(0, 0, 3.4, 2.5, H, [.40, .39, .37], 0, CUT); box(.5, 2.5, 1.5, 2.54, 1.45, [.12, .12, .13]); box(1.9, 2.5, 2.9, 2.54, 1.45, [.12, .12, .13]);                      // lifts and stairs
-  wx(0, 3.0, 3.9); wx(3.95, 4.96, 3.9); wz(4.9, 0, 3.96); box(0, 3.9, .1, 3.9 + 4.38, H, WALL, 0, CUT); box(4.9, 0, 10.78, .1, H, WALL, 0, CUT); wz(3.6, 4.9, 8.4); wx(6.0, 10.9, 3.4);
-  const bed = (x0, z0, x1, z1, along) => { box(x0, z0, x1, z1, .42, [.70, .67, .62]); if (along) { box(x1 - .55, z0 + .12, x1 - .1, z1 - .12, .14, [.88, .87, .84], .42); box(x0, z0, x0 + 1.1, z1, .06, [.26, .36, .42], .42); } else { box(x0 + .12, z0 + .1, x1 - .12, z0 + .55, .14, [.88, .87, .84], .42); box(x0, z1 - 1.1, x1, z1, .06, [.55, .30, .20], .42); } };
-  bed(1.0, 5.6, 2.7, 7.6); box(.14, 4.05, .75, 5.5, 1.45, [.50, .40, .30]); bed(7.6, .9, 9.6, 2.6, true); box(5.0, .15, 6.9, .75, 1.45, [.50, .40, .30]);
-  box(7.0, 3.5, 9.3, 4.35, .42, [.30, .36, .34]); box(7.0, 3.5, 9.3, 3.72, .8, [.30, .36, .34]); box(6.6, 4.55, 9.0, 6.0, .02, [.62, .56, .46], .012); box(7.4, 4.95, 8.6, 5.5, .38, [.36, .23, .13]);
-  box(3.72, 5.1, 4.32, 7.5, .92, [.80, .78, .74]); box(4.95, 6.3, 6.2, 7.1, .75, [.42, .27, .15]); for (const [x, z] of [[5.1, 5.8], [5.75, 5.8], [5.1, 7.2], [5.75, 7.2]]) box(x, z, x + .4, z + .4, .46, [.24, .22, .20]);
-  for (let i = 0; i < 96; i++) { const a = outline(i / 96), b = outline((i + 1) / 96), f = q => [q[0] - q[2] * .24, .012, q[1] - q[3] * .24]; for (const q of [[0, .012, 0], f(b), f(a)]) { p.push(...q); n.push(0, 127, 0, 0); c.push(0, 0, 0, 255); } }
-  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('aN', new T.BufferAttribute(new Int8Array(n), 4)); g.setAttribute('aC', new T.BufferAttribute(new Uint8Array(c), 4, true)); return g;
-}
-
 // the paved ground of the site with lawns
 const YARD_V = HEAD + `uniform vec4 uAx; in vec3 position; out vec3 vP; out vec2 vQ; void main(){ vQ=position.xz; vP=vec3(position.x*uAx.x+position.z*uAx.z,position.y,position.x*uAx.y+position.z*uAx.w); gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }`;
 const YARD_F = HEAD + LIGHT + `in vec3 vP; in vec2 vQ; uniform vec4 uBeds[7]; out vec4 o;
@@ -181,7 +160,7 @@ export function buildTowers({ u, mat, main, refl, ground, around, shSt, shFar, l
   const gf = share(far), gr = share(rail.done()), mid = web(-1, 25), ball = new T.Sphere(new T.Vector3(mid[0], 45, mid[1]), 72), put = (geo, m, scenes, order = 0) => { geo.boundingSphere = ball; return [scenes].flat().map(s => { const o = new T.Mesh(geo, m); o.matrixAutoUpdate = false; o.renderOrder = order; s.add(o); return o; }); };
   const paint = FLOOR_F.replaceAll('BATTENS', NB), M1 = mat.mk(FLOOR_V, paint, ax, two), MD = mat.mk(FLOOR_D, HEAD + 'out vec4 o; void main(){ o=vec4(1.); }', ax, two);
   put(g, M1, main, -1); const mirrored = put(gf, M1, refl); put(lite ? gf : g, mat.mk(FLOOR_V, '#define ALONE\n' + paint, ax, two), around.scene); put(gf, MD, shFar); put(lite ? gf : g, MD, shSt); put(gr, mat.mk(FLOOR_V, RAIL_F, ax, { ...two, transparent: true, depthWrite: false, premultipliedAlpha: true }), main, 12);
-  const uIn = v(new T.Vector4(0, -50, 0, 1)), pg = plan(); pg.boundingSphere = ball; const pm = new T.Mesh(pg, mat.mk(PLAN_V, PLAN_F, { ...ax, uIn }, two)); pm.matrixAutoUpdate = false; pm.visible = false; main.add(pm);
+  const uIn = v(new T.Vector4(0, -50, 0, 1)), pm = openFlat({ mat, ax, uIn, main, shadow: shSt, ball, edge: Array.from({ length: 96 }, (_, i) => { const q = outline(i / 96); return [q[0] - q[2] * .24, q[1] - q[3] * .24]; }) });
   { const p = []; for (const [s, y] of [[SITE, .16], [LAWN, .10]]) { const [a, c] = s.u, [d, e] = s.v; p.push(a, y, d, a, y, e, c, y, e, a, y, d, c, y, e, c, y, d); for (const [x0, z0, x1, z1] of [[a, d, c, d], [c, d, c, e], [c, e, a, e], [a, e, a, d]]) p.push(x0, y, z0, x1, y, z1, x1, -.5, z1, x0, y, z0, x1, -.5, z1, x0, -.5, z0); }
     const yg = new T.BufferGeometry(); yg.setAttribute('position', new T.Float32BufferAttribute(p, 3)); put(yg, mat.mk(YARD_V, YARD_F, { ...ax, uBeds: v(BEDS.map(q => new T.Vector4(...q))) }, two), [main, ground]); }
 
@@ -189,7 +168,7 @@ export function buildTowers({ u, mat, main, refl, ground, around, shSt, shFar, l
   const at = (t, y) => { for (let i = t.first + t.n; i >= t.first; i--) if (y >= D[i * S + 1] + D[i * S + 3] - .3) return i; return t.first; }, one = i => i < 0 ? null : { t: list[i].t, f: Math.min(list[i].f, TOWERS[list[i].t].n - 1) };
   around.place(TOWERS);
   return {
-    towers: TOWERS, mirrored, get pick() { return pick; }, get moving() { return moving; }, top: Math.max(...TOWERS.map(t => t.top)),
+    towers: TOWERS, mirrored, flat: pm, get pick() { return pick; }, get moving() { return moving; }, top: Math.max(...TOWERS.map(t => t.top)),
     // the storey at a point of the picture (world metres), or null
     hit(p) { for (const t of TOWERS) { const [a, c] = local(p.x - t.x, p.z - t.z); if (sdf(a, c) < 3.4 && p.y > .5 && p.y < t.top + LIFT + 1) return one(at(t, p.y)); } return null; },
     // the same for a ray, without what stands in front: only for the mouse passing over
@@ -200,7 +179,7 @@ export function buildTowers({ u, mat, main, refl, ground, around, shSt, shFar, l
       const k = 1 - Math.exp(-dt * 6.5), sel = pick ? TOWERS[pick.t].first + pick.f : -1; let ch = false; moving = false;
       list.forEach((l, i) => { const o = i * S, want = pick?.f && l.t === pick.t && l.f > pick.f ? LIFT : 0, d = want - D[o + 3]; if (d) { D[o + 3] = Math.abs(d) < .004 ? want : D[o + 3] + d * k; ch = moving = true; }
         const w = i === sel ? 1 : i === hover ? .4 : 0, e = w - D[o + 8]; if (e) { D[o + 8] = Math.abs(e) < .004 ? w : D[o + 8] + e * k * 1.6 * (dt > .06 ? .6 : 1); ch = true; } const open = i === sel && l.f > 0 || i < TOWERS[l.t].first + TOWERS[l.t].n && D[o + S + 3] - D[o + 3] > .5 ? 1 : 0; if (D[o + 9] !== open) { D[o + 9] = open; ch = true; } });
-      const see = list.findIndex((l, i) => D[i * S + 9] > .5 && (i === sel || sel < 0)); pm.visible = see >= 0; if (see >= 0) { const o = see * S; uIn.value.set(D[o], D[o + 1] + D[o + 3], D[o + 2], 1); }
+      const see = list.findIndex((l, i) => D[i * S + 9] > .5 && (i === sel || sel < 0)); pm.show(see >= 0); if (see >= 0) { const o = see * S; uIn.value.set(D[o], D[o + 1] + D[o + 3], D[o + 2], 1); }
       if (ch) { b.clearUpdateRanges(); b.needsUpdate = true; }
     },
   };
