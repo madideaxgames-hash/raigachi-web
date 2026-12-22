@@ -1,19 +1,19 @@
 // Raigachi in the browser: a small city engine over three.js (WebGL 2). Data: tools/web_pack.py.
 import * as T from '../vendor/three.module.js';
 import { OrbitControls } from '../vendor/OrbitControls.js';
-import { loadCity } from './data.js?v=5f730b5a';
-import { makeMaterials } from './materials.js?v=5f730b5a';
-import { Pipeline } from './pipeline.js?v=5f730b5a';
-import { Traffic } from './traffic.js?v=5f730b5a';
-import { setTime } from './light.js?v=5f730b5a';
-import { People } from './people.js?v=5f730b5a';
-import { bakeSky } from './skylight.js?v=5f730b5a';
-import { isLite, bakeNoise, parts } from './lite.js?v=5f730b5a';
-import { loadRing, buildRing, ORBIT } from './ring.js?v=5f730b5a';
-import { clearSite, buildTowers, AREA } from './towers.js?v=5f730b5a';
-import { Around } from './around.js?v=5f730b5a';
-import { SHRUBS, shrubGeo } from './shrub.js?v=5f730b5a';
-import { makeCard } from './card.js?v=5f730b5a';
+import { loadCity } from './data.js?v=dc6c2912';
+import { makeMaterials } from './materials.js?v=dc6c2912';
+import { Pipeline } from './pipeline.js?v=dc6c2912';
+import { Traffic } from './traffic.js?v=dc6c2912';
+import { setTime } from './light.js?v=dc6c2912';
+import { People } from './people.js?v=dc6c2912';
+import { bakeSky } from './skylight.js?v=dc6c2912';
+import { isLite, bakeNoise, parts } from './lite.js?v=dc6c2912';
+import { loadRing, buildRing, ORBIT } from './ring.js?v=dc6c2912';
+import { clearSite, buildTowers, AREA } from './towers.js?v=dc6c2912';
+import { Around } from './around.js?v=dc6c2912';
+import { SHRUBS, shrubGeo } from './shrub.js?v=dc6c2912';
+import { makeCard } from './card.js?v=dc6c2912';
 
 const $ = id => document.getElementById(id), Q = new URLSearchParams(location.search), v = x => ({ value: x }), V3 = (...a) => new T.Vector3(...a);
 const canvas = $('c'), renderer = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false, depth: false });
@@ -26,7 +26,7 @@ const E = M.east, S = M.south, nw = [-(E[0] * W + S[0] * H) / 2, -(E[1] * W + S[
 const u = {
   uTime: v(0), uNight: v(0), uLampOn: v(0), uOrigin: v(V3(M.origin_m[0], M.origin_m[1], 0)), uSunDir: v(V3(0, 1, 0)), uSunCol: v(V3()), uZenith: v(V3()), uHorizon: v(V3()), uBounce: v(V3()), uVoid: v(V3()), uGlow: v(V3()),
   uTile: v(new T.Vector4(nw[0], nw[1], W, H)), uTileAxis: v(new T.Vector4(E[0], E[1], S[0], S[1])), uShadow: v(null), uShadowDyn: v(null), uShadowMat: v(new T.Matrix4()), uShadowPx: v(new T.Vector2()),
-  uMask: v(city.tex.mask), uLampGrid: v(null), uLampData: v(null), uGrid: v(V3()), uFog: v(.0005), uWinGlow: v(1.9), uLit: v(.42), uWind: v(1), uMoonDir: v(V3(-.52, .60, .48).normalize()), uDisc: v(1), uInvVP: v(new T.Matrix4()),
+  uMask: v(city.tex.mask), uLampGrid: v(null), uLampData: v(null), uGrid: v(V3()), uFog: v(.0005), uHaze: v(2400), uWinGlow: v(1.9), uLit: v(.42), uWind: v(1), uMoonDir: v(V3(-.52, .60, .48).normalize()), uDisc: v(1), uInvVP: v(new T.Matrix4()),
   uSkyA: v(null), uSkyB: v(null), uAmb: v(V3(1.42, 1.05, .65)), uRefl: v(null), uReflMat: v(null), uReflOn: v(1), uRain: v(0), uWet: v(0), uCarOn: v(0), uNoise: v(null), uFbm: v(null), uShadowFar: v(null), uFarMat: v(new T.Matrix4()), uPool: v(null), uRing: v(0), uLampTop: v(100), uSiteAx: v(new T.Vector4(1, 0, 0, 1)), uSiteR: v([new T.Vector4(0, 1e5, 0, 0), new T.Vector4(0, 1e5, 0, 0)]),
 };
 const town = await ringData; if (town) { u.uRing.value = town.meta.r; Object.assign(M, { lanes: town.meta.lanes, junctions: town.meta.junctions }); }
@@ -183,7 +183,7 @@ function rainStep(dt) {
 // sky, camera, time --------------------------------------------------------------------------------------------------
 const skyM = mat.sky({}); add(new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)), skyM, [main, refl], 10);
 pipe.onCamera = c => { u.uInvVP.value.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse).invert(); skyM.uniformsNeedUpdate = true; };
-const cam = new T.PerspectiveCamera(32, 1, .8, 2200); cam.position.set(-150, 175, 330); const ctl = new OrbitControls(cam, canvas);
+const cam = new T.PerspectiveCamera(32, 1, .8, 8000); cam.position.set(-150, 175, 330); const ctl = new OrbitControls(cam, canvas);
 Object.assign(ctl, { enableDamping: true, dampingFactor: .07, minDistance: 9, maxDistance: 900, maxPolarAngle: 1.53, zoomToCursor: true, rotateSpeed: .55, autoRotate: true, autoRotateSpeed: .35 }); ctl.target.set(-20, 6, 8); if (towers) { const k = innerWidth < innerHeight ? 1.12 : 1.1, y = innerWidth < innerHeight ? 42 : 46; ctl.target.set(-2, y, 24); cam.position.set(-2 - 150 * k, y + 24 * k, 24 + 148 * k); }      // the tips of the masts are in the picture
 const stopSpin = () => { ctl.autoRotate = false; }; canvas.addEventListener('pointerdown', stopSpin); canvas.addEventListener('wheel', stopSpin, { passive: true });
 if (matchMedia('(prefers-reduced-motion: reduce)').matches) stopSpin();
@@ -227,7 +227,7 @@ function tagStep(dt) {
 
 // the sun's shadow map covers the tile, or the part of it near the camera when it is close
 function shadowRegion() { if (home && !home.outside) return { x: 0, z: 0, h: 0 }; const d = cam.position.distanceTo(ctl.target); if (d > 230) return { x: 0, z: 0, h: 0 }; const h = Math.max(d * 1.35, 60); return { x: ctl.target.x, z: ctl.target.z, h }; }
-let farKey = V3(); const disc = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [a * 960, b * 960]);
+let farKey = V3(); const disc = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [a * 1000, b * 1000]);
 function shadows(force) {
   if (ring && farKey.dot(sunKey.copy(u.uSunDir.value).normalize()) < .9999985 && (tick % 3 === 0 || farKey.dot(sunKey) < .999)) { farKey.copy(sunKey); pipe.fitLight(farKey, disc, towers ? 92 : 52, pipe.farCam, u.uFarMat.value); pipe.drawShadow(shFar, pipe.shadowFar, pipe.farCam); } sunKey.copy(lastSun);
   const w = shadowRegion(), moved = !region || (w.h > 0) !== (region.h > 0) || w.h > 0 && (Math.hypot(w.x - region.x, w.z - region.z) > region.h * .22 || w.h > region.h * 1.15 || w.h < region.h * .6);

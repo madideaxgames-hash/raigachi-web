@@ -1,10 +1,11 @@
 // The surroundings of the piece, as cheap as they can be: houses are boxes merged by blocks of 330 m with a tiled picture of windows,
 // trees are flat pictures taken of the real models at the start, the ground is one picture, the light of the street lamps another one.
-// Data: tools/web_ring.py. At the edge everything melts into the haze.
+// Data: tools/web_ring.py. Beyond the edge the city goes on in pictures: far.js.
 import * as T from '../vendor/three.module.js';
-import { unpack } from './data.js?v=5f730b5a';
-import { HEAD, LIGHT, WINDOW } from './glsl.js?v=5f730b5a';
-import { GROUND_C, TREE_V, TREE_F } from './materials.js?v=5f730b5a';
+import { unpack } from './data.js?v=dc6c2912';
+import { HEAD, LIGHT, WINDOW } from './glsl.js?v=dc6c2912';
+import { GROUND_C, TREE_V, TREE_F } from './materials.js?v=dc6c2912';
+import { buildFar } from './far.js?v=dc6c2912';
 
 export const ORBIT = 600;                                          // metres from the middle: the camera goes no further
 const TYPES = { f32: Float32Array, u32: Uint32Array, u16: Uint16Array, i8: Int8Array, u8: Uint8Array, i16: Int16Array }, v = x => ({ value: x });
@@ -19,8 +20,9 @@ const RING = LIGHT + `
 vec3 ringLight(vec3 P, vec3 N, float vis, float sh, float wrap){ float nl=dot(N,uSunDir);
   vec3 sky=mix(uHorizon,uZenith,.42+.22*N.y)*mix(vec3(1.04,1.,.88),vec3(1),uNight)+.02*uGlow, sunB=uSunCol*max(uSunDir.y,0.)*.8+mix(uHorizon,uZenith,.6)*.6;
   return uSunCol*sh*max(mix(nl,(nl+.35)/1.35,wrap),0.)+sky*uAmb.x*vis+(vec3(.19,.165,.13)*sunB*uAmb.y+uBounce*.30)*(1.-vis); }
-float rim(vec2 p){ return smoothstep(600.,960.,length(p)+42.*sin(p.x*.0131+1.7*sin(p.y*.0093))); }
-vec3 veil(vec3 c, vec3 P){ vec3 V=P-cameraPosition; float d=length(V), e=rim(P.xz); c=mix(c,mix(uHorizon,uVoid,.35),1.-exp(-d*uFog*(1.+.6*smoothstep(250.,650.,length(P.xz)))*exp(-max(P.y,0.)*.012))); return e>0.?mix(c,skyCol(V/d),e):c; }
+uniform float uHaze;        // metres: how far the air stays clear
+// air, not a wall of fog: it grows slowly with the distance and takes the colour of the sky only at the horizon
+vec3 veil(vec3 c, vec3 P){ vec3 V=P-cameraPosition; float d=length(V), f=1.-exp(-d*uFog*exp(-max(P.y,0.)*.012)-pow(max(d-250.,0.)/uHaze,1.5)); f=max(f,smoothstep(3000.,4250.,length(P.xz))); return mix(c,mix(mix(uHorizon,uVoid,.35),skyCol(V/d),smoothstep(700.,3000.,d)),f); }
 `;
 const HOUSE_V = HEAD + `
 in vec4 position; in vec4 aN, aC; in vec2 aU; out vec3 vP; out vec2 vU; flat out vec3 vN; flat out vec4 vC; flat out ivec2 vK;    // aN.w: storeys; position.w: what it is
@@ -51,8 +53,7 @@ const GROUND_F = HEAD + RING + `
 #define REACH 1e9
 #endif
 uniform sampler2D uBaked; in vec3 vP; flat in int vK; out vec4 o;
-void main(){ if(rim(vP.xz)>.99){ o=vec4(skyCol(normalize(vP-cameraPosition)),1.); return; }   // nothing but haze
-  vec3 N=vec3(0,1,0); vec4 t=texture(uBaked,vP.xz/2048.+.5); vec3 c=t.rgb*t.rgb; float vis=t.a;
+void main(){ vec3 N=vec3(0,1,0); vec4 t=texture(uBaked,vP.xz/2048.+.5); vec3 c=t.rgb*t.rgb; float vis=t.a;
   if(vK==5){ vec3 V=normalize(cameraPosition-vP); vec2 g=vec2(fbm3(vP.xz*.21+uTime*.06),fbm3(vP.xz*.21+9.-uTime*.05))-.45; N=normalize(vec3(g.x*.10,1.,g.y*.10)); float f=.05+.95*pow(1.-max(dot(N,V),0.),5.); vec3 R=reflect(-V,N); R.y=abs(R.y);
     c=vec3(.060,.076,.042)*ringLight(vP,vec3(0,1,0),.95,farShadow(vP,vec3(0,1,0)),0.); c=mix(c,skyCol(R),clamp(f*.85+.06,0.,1.))+uSunCol*ggx(N,V,uSunDir,.14,.04); o=vec4(veil(c,vP),1.); return; }
   if(vK>0){
@@ -140,15 +141,15 @@ export function buildRing(ring, { u, renderer, city, M, main, refl, ground, shSt
         const s = vert(...[c4[0][0], y1, c4[0][1]], k, 0, 1, 0, 0, 0, col); for (let j = 1; j < 4; j++) vert(c4[j][0], y1, c4[j][1], k, 0, 1, 0, 0, 0, col); b.I.push(s, s + 1, s + 2, s, s + 2, s + 3); };
       if (bl > 130) { cube((seed - .5) * bl * .4, 0, 32, 26, h, h + 48, 2, C); cube((seed - .5) * bl * .4 + 6, 4, 11, 11, h + 48, h + 74, 2, [44, 45, 48, s8]); } else cube(0, 0, 11, 11, h, h + 26, 2, [44, 45, 48, s8]); }
     at += n; }
-  const win = windows(), houseM = mk(HOUSE_V, HOUSE_F, { uWin: v(win) }, two), houseD = mk(HOUSE_V, DEPTH_F, {}, two); let tris = 0;
+  const win = windows(), houseM = mk(HOUSE_V, HOUSE_F, { uWin: v(win) }, two), houseD = mk(HOUSE_V, DEPTH_F, {}, two); let tris = 0; const houses = [];
   for (const b of blocks.values()) { const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Int16Array(b.P), 4)); g.setAttribute('aN', new T.BufferAttribute(new Int8Array(b.N), 4)); g.setAttribute('aC', new T.BufferAttribute(new Uint8Array(b.C), 4, true)); g.setAttribute('aU', new T.BufferAttribute(new Int16Array(b.U), 2)); g.setIndex(new T.BufferAttribute(new (b.P.length / 4 > 65535 ? Uint32Array : Uint16Array)(b.I), 1)); tris += b.I.length / 3;
-    const x = b.x.map(q => q * .05), s = new T.Sphere(new T.Vector3((x[0] + x[2]) / 2, 8, (x[1] + x[3]) / 2), Math.hypot(x[2] - x[0], x[3] - x[1]) / 2 + 24); put(g, houseM, [main, refl], 0, s); put(g, houseD, shFar, 0, s); }
+    const x = b.x.map(q => q * .05), s = new T.Sphere(new T.Vector3((x[0] + x[2]) / 2, 8, (x[1] + x[3]) / 2), Math.hypot(x[2] - x[0], x[3] - x[1]) / 2 + 24); put(g, houseM, [main, refl], 0, s); put(g, houseD, shFar, 0, s); houses.push(g); }
   { const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Int16Array(casters.P), 4)); g.setIndex(new T.BufferAttribute(new Uint32Array(casters.I), 1));       // the nearest houses throw shadows on the piece
     put(g, mk(HEAD + `in vec4 position; void main(){ gl_Position=projectionMatrix*viewMatrix*vec4(position.xyz*.05,1.); gl_Position.z=max(gl_Position.z,-gl_Position.w); }`, DEPTH_F, {}, two), shSt); }
 
   // the ground: the same colours as on the piece, painted once --------------------------------------------------------
   const tri = new T.BufferGeometry().setAttribute('position', new T.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)), cam0 = new T.OrthographicCamera(-1, 1, 1, -1, -1, 1), draw = (m, rt, layer) => { const s = new T.Scene(), q = new T.Mesh(tri, m); q.frustumCulled = false; s.add(q); renderer.setRenderTarget(rt, layer); renderer.render(s, cam0); };
-  const G = new T.WebGLRenderTarget(2048, 2048, { depthBuffer: false, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter, anisotropy: lite ? 2 : 8 }), bake = mk(PASS_V, GROUND_BAKE, { uGroundTex: v(ring.ground), uRingMask: v(ring.mask) }, { depthTest: false, depthWrite: false }); draw(bake, G); bake.dispose(); ring.ground.dispose(); ring.mask.dispose();
+  const G = new T.WebGLRenderTarget(2048, 2048, { depthBuffer: false, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter, anisotropy: lite ? 2 : 8 }), bake = mk(PASS_V, GROUND_BAKE, { uGroundTex: v(ring.ground), uRingMask: v(ring.mask) }, { depthTest: false, depthWrite: false }); draw(bake, G); bake.dispose(); ring.ground.dispose();
   const gm = mk(GROUND_V, GROUND_F, { uBaked: v(G.texture) }, two), gg = new T.BufferGeometry(); gg.setAttribute('position', new T.BufferAttribute(ring.arr('g.p'), 4)); gg.setIndex(new T.BufferAttribute(ring.arr('g.i'), 1)); put(gg, gm, [main, ground], 3);
   { const p = [0, -28, 0, 6], ix = []; for (let i = 0; i < 64; i++) { p.push(Math.round(Math.cos(i / 32 * Math.PI) * 19700), -28, Math.round(Math.sin(i / 32 * Math.PI) * 19700), 6); ix.push(0, i + 1, (i + 1) % 64 + 1); } const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Int16Array(p), 4)); g.setIndex(ix); put(g, gm, [main, ground], 4); }      // behind the hairlines between the pieces of the puzzle
 
@@ -168,9 +169,11 @@ export function buildRing(ring, { u, renderer, city, M, main, refl, ground, shSt
   const flat = mk('#define FLAT\n' + TREE_IV, TREE_DF, { ...tu, uFlat: v(1) }, two); put(tg, flat, shFar);
   const row = (t, o) => [t.d[o], t.d[o + 2], t.d[o + 5], t.d[o + 7] > .5 ? 7 : order.indexOf(t.name), t.d[o + 6], 0], own = trees => { const a = []; for (const t of trees) for (let i = 0; i < t.n; i++) if (t.d[i * 8 + 5] * t.h > 2.5) a.push(...row(t, i * 8)); put(inst(qd, new Float32Array(a), 6, TA), flat, shFar); };       // the trees of the piece in the far shadow map
 
+  const far = buildFar({ mk, put, draw, renderer, main, lite, houses, trees: tg, win, tu, ground: G.texture, mask: ring.mask, HEAD, RING, PASS_V, HOUSE_V, HOUSE_F, TREE_IV, TREE_IF }); ring.mask.dispose();
+
   // street lamps: posts, halos ------------------------------------------------------------------------------------------
   const L = ring.arr('l'), post = [[], [], []], names = ['SM_NSC_Lamp_1000_200', 'SM_NSC_Lamp_650_100', 'SM_NSC_Lamp_550_80'], halo = [], spill = [];
-  for (let i = 0; i < L.length; i += 7) { const [d, x, z, yaw, arm, h, kd] = L.subarray(i, i + 7), c = R.lamp_kinds[kd], hi = h - .24 > 8, m = h > 7 ? 0 : h > 6 ? 1 : 2, hx = x + Math.cos(yaw) * arm * .875, hz = z - Math.sin(yaw) * arm * .875, f = 1 - Math.min(Math.max((Math.hypot(x, z) - 600) / 340, 0), 1), mx = Math.max(...c);
+  for (let i = 0; i < L.length; i += 7) { const [d, x, z, yaw, arm, h, kd] = L.subarray(i, i + 7), c = R.lamp_kinds[kd], hi = h - .24 > 8, m = h > 7 ? 0 : h > 6 ? 1 : 2, hx = x + Math.cos(yaw) * arm * .875, hz = z - Math.sin(yaw) * arm * .875, f = 1 - .5 * Math.min(Math.max((Math.hypot(x, z) - 600) / 400, 0), 1), mx = Math.max(...c);
     if (d < 420) post[m].push(x, 0, z, yaw, arm / [2, 1, .8][m], h / [10, 6.5, 5.5][m], 1, 0, ...c, 1); if (f > .02) halo.push(hx, h - .24, hz, hi ? 1.5 : 1.0, ...c.map(q => q / mx * 2.4 * f), 1); if (d < 26) spill.push({ p: [hx, h - .24, hz], r: hi ? 34 : 24, c: c.map(q => q * (hi ? 125 : 52)), cone: 1, glow: 0 }); }
   const lm = mk(LAMP_V, LAMP_F); post.forEach((a, i) => { if (a.length && city.has(`l.${names[i]}.p`)) put(inst(city.geo(`l.${names[i]}`), new Float32Array(a), 12, [['iA', 4, 0], ['iS', 3, 4], ['iC', 4, 8]]), lm, main); });
   put(inst(quad, new Float32Array(halo), 8, [['iA', 4, 0], ['iC', 4, 4]]), mat.glow, [main, refl], 20);
@@ -180,5 +183,5 @@ export function buildRing(ring, { u, renderer, city, M, main, refl, ground, shSt
   const cube = (x0, x1, y0, y1, z, t, k) => { const a = x0 * t, b = x1 * t; face([[a, y1, -z], [b, y1, -z], [b, y1, z], [a, y1, z]], [0, 1, 0], k); face([[x0, y0, z], [x1, y0, z], [b, y1, z], [a, y1, z]], [0, 0, 1], k); face([[x0, y0, -z], [x1, y0, -z], [b, y1, -z], [a, y1, -z]], [0, 0, -1], k); face([[x1, y0, -z], [x1, y0, z], [b, y1, z], [b, y1, -z]], [1, 0, 0], k); face([[x0, y0, -z], [x0, y0, z], [a, y1, z], [a, y1, -z]], [-1, 0, 0], k); };
   cube(-.5, .5, .14, .56, .47, 1, 0); cube(-.40, .24, .56, 1, .43, .82, 1); for (const s of [-1, 1]) { face([[.505, .30, s * .45], [.505, .30, s * .22], [.505, .46, s * .22], [.505, .46, s * .45]], [1, 0, 0], 2); face([[-.505, .32, s * .45], [-.505, .32, s * .25], [-.505, .46, s * .25], [-.505, .46, s * .45]], [-1, 0, 0], 3); }
   const bg = new T.BufferGeometry(); bg.setAttribute('position', new T.Float32BufferAttribute(cp, 4)); bg.setAttribute('aN', new T.Float32BufferAttribute(cn, 3)); bg.setIndex(ci); const cars = put(inst(bg, new Float32Array(160 * 12), 12, [['iA', 4, 0], ['iC', 4, 4], ['iD', 4, 8]], true), mk(CAR_V, CAR_F, {}, two), [main, refl]); cars.instanceCount = 0;
-  return { near, spill, own, row, mine, cars, max: 160, tris: Math.round(tris), blocks: blocks.size, trees: n };
+  return { far, near, spill, own, row, mine, cars, max: 160, tris: Math.round(tris), blocks: blocks.size, trees: n };
 }
