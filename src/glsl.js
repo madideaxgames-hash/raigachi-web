@@ -61,6 +61,7 @@ uniform sampler3D uSkyA, uSkyB; uniform vec3 uAmb;   // uAmb: sky, light from th
 // how much sky a point with this normal sees; b: colour of what covers the rest (baked in skylight.js)
 float skyVis(vec3 P, vec3 N, out vec3 b){ vec3 q=P+N*1.15; float k=pow(clamp((q.y-.35)/59.65,0.,1.),1./1.7); vec3 t=vec3(clamp(tileUV(q),0.,1.),(k*13.+.5)/14.);
   vec4 B=texture(uSkyB,t), A=texture(uSkyA,t); float w=smoothstep(.0,.12,B.a); if(uRing>0.){ vec2 e=abs(tileUV(q)-.5); w*=1.-smoothstep(.497,.503,max(e.x,e.y)); } A=mix(vec4(.35,0.,.35,0.),A/max(B.a,.03),w); b=mix(vec3(.18,.16,.13),B.rgb/max(B.a,.03),w); return clamp(A.x+dot(A.yzw,N),0.,1.); }
+float gSky=1., gSun=0.;      // gSky 0: the surface brings its own picture of the sky; gSun: lit() leaves the shadow here
 float gLag=0.;      // a moving storey looks its shadow up where it stood when the map was drawn: the map may be a few frames old
 float sunShadow(vec3 P, vec3 N){ P.y+=gLag;
   float nl=clamp(dot(N,uSunDir),0.,1.);
@@ -141,7 +142,7 @@ vec3 litMatte(vec3 P, vec3 N, vec3 alb, float ao){ vec3 ad; float k; vec3 l=ligh
 vec3 lit(vec3 P, Surf s){
   if(uWet>.002){ float up=smoothstep(.35,.8,s.N.y)*(1.-s.trans); s.alb*=1.-uWet*(.16+.22*up)*step(s.trans,.5)*step(.1,s.rough); s.rough=mix(s.rough,min(s.rough,.30),uWet*(.35+.6*up)*(1.-.5*s.trans)); s.spec=mix(s.spec,1.,uWet*max(up,.3)); }
   vec3 V=normalize(cameraPosition-P); vec3 N=s.N;
-  float sh=sunShadow(P,mix(N,uSunDir,s.trans*.6)); float nl=dot(N,uSunDir);
+  float sh=sunShadow(P,mix(N,uSunDir,s.trans*.6)); gSun=sh; float nl=dot(N,uSunDir);
   float dif=max(mix(nl,(nl+.35)/1.35,s.trans),0.);
   vec3 c=s.alb*uSunCol*dif*sh;
   c+=s.alb*vec3(.95,1.15,.45)*uSunCol*s.trans*.24*pow(max(dot(-V,uSunDir)*.5+.5,0.),2.)*sh;      // light through the leaves
@@ -155,7 +156,7 @@ vec3 lit(vec3 P, Surf s){
 #ifdef LITE
   if(s.rough<.8)
 #endif
-  c+=skyCol(R)*f*s.spec*(1.-s.rough)*(1.-s.rough)*s.ao*1.4*mix(1.,vis*1.3,.6*step(.1,s.rough));
+  c+=gSky*skyCol(R)*f*s.spec*(1.-s.rough)*(1.-s.rough)*s.ao*1.4*mix(1.,vis*1.3,.6*step(.1,s.rough));
   c+=lampLight(P,N,V,s)*mix(1.,s.ao,.6);
   c+=s.emi;
   float d=length(cameraPosition-P); float fg=1.-exp(-d*uFog*exp(-max(P.y,0.)*.012));
@@ -180,4 +181,30 @@ vec3 room(vec2 p, vec3 d, float seed){
     c=mix(c,vec3(.25,.16,.11),step(q.y,.85)*step(abs(q.x+seed-.3),1.)); }
   else c=mix(c*.86,vec3(.3,.2,.14),step(q.y,1.9)*step(abs(q.z+2.2),.55)*step(.5,fract(seed*7.)));
   return c*l*1.9; }
+`;
+
+// A pool that is only a flat face: the look is followed through the water to the wall, the floor or the shelf at the end, and the sun is followed back up.
+// q: place in the pool, h: its half size, ax: its axes in the world (x, z of each), P: the point on the deck
+export const WATER = `
+float caustics(vec2 p, float px){ float t=uTime*.45; vec2 a=p*1.25+vec2(sin(p.y*1.1+t*1.3),cos(p.x*1.2-t))*.34+vec2(t*.10,0.), b=p*1.9+vec2(cos(p.y*1.4-t*1.1),sin(p.x*1.3+t*.9))*.28-vec2(0.,t*.13);
+  vec3 c=cell(a), d=cell(b); float w=.16+px*2.; float s=smoothstep(w,0.,c.y-c.x)*.75+smoothstep(w*1.1,0.,d.y-d.x)*.5; return mix(s,.30,clamp(px*3.,0.,1.)); }
+vec3 pool(vec2 q, vec2 h, vec3 P, vec4 ax){
+  const float RIM=.13, DEEP=1.5, SHELF=.42; vec3 W=P-cameraPosition; float dist=length(W); W/=dist; float px=max(length(dFdx(q)),length(dFdy(q)));
+  vec3 d=vec3(dot(W.xz,ax.xy),min(W.y,-.03),dot(W.xz,ax.zw)), sun=refract(-vec3(dot(uSunDir.xz,ax.xy),max(uSunDir.y,.05),dot(uSunDir.xz,ax.zw)),vec3(0.,1.,0.),.752), amb=mix(uHorizon,uZenith,.55)*uAmb.x*.62;
+  vec2 s=q+d.xz*(RIM/-d.y), k2; vec3 H, N, r=d; float k=0.; bool dry=any(greaterThan(abs(s),h)); vec3 n=vec3(0.,1.,0.);
+  if(dry){ k2=(sign(d.xz)*h-q)/(d.xz+1e-5); k=min(k2.x,k2.y); H=vec3(q.x,RIM,q.y)+d*k; N=k2.x<k2.y?vec3(-sign(d.x),0.,0.):vec3(0.,0.,-sign(d.z)); }        // the wall above the water
+  else { float t=uTime, f=1.-clamp(px*5.,0.,1.); vec2 g=.020*vec2(cos(s.x*2.3+s.y*1.1+t*1.5)+.7*cos(s.x*4.1-s.y*2.9-t*2.1),cos(s.y*2.7-s.x*1.3+t*1.3)+.7*cos(s.y*4.7+s.x*3.1+t*2.4))+f*.05*(vec2(vn(s*5.+vec2(t*.9,0.)),vn(s*5.+vec2(7.,-t*.8)))-.5)+drops(P.xz,px)*.7;
+    n=normalize(vec3(-g.x,1.,-g.y)); r=refract(d,n,.752); r.xz+=1e-5; k2=(sign(r.xz)*h-s)/r.xz; k=min(k2.x,k2.y); N=k2.x<k2.y?vec3(-sign(r.x),0.,0.):vec3(0.,0.,-sign(r.z)); float kf=DEEP/-r.y; if(kf<k){ k=kf; N=vec3(0.,1.,0.); }
+    float xs=1.25-h.x, ks=SHELF/-r.y, kr=(xs-s.x)/r.x; if(ks<k&&s.x+r.x*ks<xs){ k=ks; N=vec3(0.,1.,0.); } else if(r.x<0.&&kr>0.&&kr<k&&-r.y*kr>SHELF){ k=kr; N=vec3(1.,0.,0.); }
+    H=vec3(s.x,0.,s.y)+r*k; }
+  // small tiles, a darker band under the rim
+  vec2 m=(abs(N.y)>.5?H.xz:abs(N.x)>.5?H.zy:H.xy)/.12; vec2 j=abs(fract(m)-.5); float tp=px*(1.+k*.3)/.12, line=smoothstep(.40,.47,max(j.x,j.y))*(1.-clamp(tp*1.6,0.,1.)), id=mix(h1(floor(m)),.5,clamp(tp*.9,0.,1.));
+  vec3 alb=mix(vec3(.36,.62,.66),vec3(.58,.76,.76),id); if(abs(N.y)<.5&&H.y>-.16) alb=mix(vec3(.05,.17,.27),vec3(.10,.30,.42),id); alb=mix(alb,vec3(.66,.70,.68),line*.6);
+  float deep=max(-H.y,0.); vec2 en=H.xz-sun.xz*(H.y/sun.y); vec2 ed=h-abs(en); float in_=smoothstep(-.03,.05,min(ed.x,ed.y)); vec3 Q=vec3(P.x,P.y,P.z); Q.xz+=ax.xy*(en.x-q.x)+ax.zw*(en.y-q.y);
+  float sh=sunShadow(Q,vec3(0.,1.,0.))*in_, ca=dry?.3:caustics(en*vec2(1.)+H.y*.35,px*(1.+k*.2)); vec3 E=uSunCol*sh*max(dot(N,-sun),0.)*mix(1.,.52+1.55*ca,smoothstep(0.,.5,deep))+amb*(abs(N.y)>.5?1.:.72)*mix(1.,.8,deep/DEEP);
+  // lamps in the long wall
+  vec3 lamp=vec3(0.); if(uLampOn>.004){ if(h.x<100.) for(int i=-1;i<=1;i++){ vec3 L=vec3(float(i)*h.x*.62,-.62,h.y-.04)-H; float l2=dot(L,L); lamp+=vec3(.62,.95,1.)*(max(dot(N,L)/sqrt(l2+.01),0.)*2.4+.45)/(l2+.35); if(!dry) lamp+=vec3(3.2,4.4,4.6)*smoothstep(.13,.08,sqrt(l2)); } else lamp=vec3(.62,.95,1.)*.8; lamp*=uLampOn*(.55+.75*ca)*.62; }
+  vec3 path=exp(-(k+deep*.9)*vec3(.50,.085,.050)), c=alb*(E+lamp); if(dry) c=alb*(E+lamp*.25); else { c=c*path+vec3(.006,.085,.115)*(1.-exp(-k*.55))*(amb*1.3+uSunCol*max(uSunDir.y,0.)*sh*.28+lamp*.9);
+    vec3 R=reflect(d,n); R.y=abs(R.y); R=vec3(ax.x*R.x+ax.z*R.z,R.y,ax.y*R.x+ax.w*R.z); float F=.02+.98*pow(1.-max(dot(-d,n),0.),5.), sd=max(dot(R,uSunDir),0.); c=mix(c,skyCol(R),min(F*1.25,.85))+uSunCol*(1.-uRain)*sh*(pow(sd,700.)*3.+pow(sd,90.)*.12); }
+  return mix(c,mix(uHorizon,uVoid,.35),1.-exp(-dist*uFog*exp(-max(P.y,0.)*.012))); }
 `;

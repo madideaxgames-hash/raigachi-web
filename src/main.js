@@ -12,6 +12,7 @@ import { isLite, bakeNoise, parts } from './lite.js';
 import { loadRing, buildRing, ORBIT } from './ring.js';
 import { clearSite, buildTowers, AREA } from './towers.js';
 import { Around } from './around.js';
+import { SHRUBS, shrubGeo } from './shrub.js';
 
 const $ = id => document.getElementById(id), Q = new URLSearchParams(location.search), v = x => ({ value: x }), V3 = (...a) => new T.Vector3(...a);
 const canvas = $('c'), renderer = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false, depth: false });
@@ -87,14 +88,17 @@ add(city.geo('water', { position: 'p' }), mat.water({}), [main, under]);
 
 // trees --------------------------------------------------------------------------------------------------------------
 const treeU = { uTex: v(city.tex.trees) }, treeM = mat.tree(treeU), treeD = mat.depth.tree(treeU), TA = [['iA', 4, 0], ['iB', 4, 4]], GM = { position: 'p', aN: 'n', uv: 'u', aA: 'a' };
-// low growth: small copies of two of the trees where the satellite picture is green and nothing else stands
-const bushes = {}; { const px = city.maskPx, gp = city.groundPx, kinds = ['SM_Mangifera_indica_01', 'SM_Bauhinia_purpurea_01', 'SM_Millettia_pinnata_01']; let left = 520;
+// low growth where the satellite picture is green and nothing else stands; the pond is green on it too, so its water and banks are left out by their shape
+const pond = ['water', 'bank'].flatMap(k => { const g = city.geo(k, { position: 'p' }), P = g.attributes.position, I = g.index?.array ?? Array.from({ length: P.count }, (_, i) => i), o = []; for (let i = 0; i < I.length; i += 3) o.push([0, 1, 2].flatMap(j => [P.getX(I[i + j]), P.getZ(I[i + j])])); return o; });
+const wet = (x, z) => pond.some(([a, b, c, d, e, f]) => { const p = (c - a) * (z - b) - (d - b) * (x - a), q = (e - c) * (z - d) - (f - d) * (x - c), r = (a - e) * (z - f) - (b - f) * (x - e); return p >= 0 && q >= 0 && r >= 0 || p <= 0 && q <= 0 && r <= 0; }), nearPond = (x, z, m) => wet(x, z) || [0, 1, 2, 3, 4, 5, 6, 7].some(i => wet(x + Math.cos(i * .785) * m, z + Math.sin(i * .785) * m));
+const bushes = {}; { const px = city.maskPx, gp = city.groundPx; let left = 520;
   const at = (im, a, b) => { const i = (Math.min(b / H * im.height | 0, im.height - 1) * im.width + Math.min(a / W * im.width | 0, im.width - 1)) * 4; return im.data.subarray(i, i + 4); };
   for (let i = 0; i < 6000 && left > 0; i++) { const a = rand(i, 1.7) * (W - 4) + 2, b = rand(i, 9.1) * (H - 4) + 2, q = at(px, a, b), g = at(gp, a, b); const gr = g[1] - Math.max(g[0], g[2]) * .96; if (q[0] > 26 || q[2] > 20 || q[3] > 4 || gr < 4 + rand(i, 5) * 22) continue;
-    const cl = Math.sin(a * .11) * Math.cos(b * .13) + rand(i, 3) * .9; if (cl < .25) continue; const k = rand(i, 4) < .45 ? 0 : rand(i, 4) < .72 ? 1 : 2, s = .16 + .20 * rand(i, 6) ** 2; (bushes[kinds[k]] ??= []).push(nw[0] + E[0] * a + S[0] * b, -.05, nw[1] + E[1] * a + S[1] * b, rand(i, 7) * 6.28, s * 1.25, s, rand(i, 8), 0); left--; } }
+    const cl = Math.sin(a * .11) * Math.cos(b * .13) + rand(i, 3) * .9; if (cl < .25 || nearPond(nw[0] + E[0] * a + S[0] * b, nw[1] + E[1] * a + S[1] * b, 1.6)) continue; const q4 = rand(i, 4), k = q4 < .62 ? 'loose' : q4 < .78 ? 'pink' : q4 < .86 ? 'orange' : 'strap', s = (k === 'loose' ? .75 : .65) + .75 * rand(i, 6) ** 2; (bushes[k] ??= []).push(nw[0] + E[0] * a + S[0] * b, -.04, nw[1] + E[1] * a + S[1] * b, rand(i, 7) * 6.28, s * 1.15, s, rand(i, 8), 0); left--; } }
 if (site) for (const k in bushes) { const q = bushes[k], o = []; for (let i = 0; i < q.length; i += 8) if (!site.off(q[i], q[i + 2])) o.push(...q.slice(i, i + 8)); bushes[k] = o; }
-const trees = M.trees.map(t => { const a0 = city.arr(`t.${t.name}.inst`), d0 = site ? site.trees(t.name, a0) : a0, d = new Float32Array([...d0, ...(bushes[t.name] ?? []), ...(ring?.near[t.name] ?? [])]), geo = (lite ? [0, 1, 2, 3] : [0, 1, 2]).map(l => city.geo(`t.${t.name}.${l}`, GM)), n = d.length / 8;
-  let mir = null; if (lite) { add(inst(geo[2], d0, 8, TA), treeD, shSt); if (bushes[t.name]) add(inst(geo[3], new Float32Array(bushes[t.name]), 8, TA), treeD, shSt); mir = add(inst(geo[3], d.slice(), 8, TA, true), treeM, refl); }
+if (site) for (const k in site.shrubs) (bushes[k] ??= []).push(...site.shrubs[k]);
+const trees = M.trees.map(t => { const a0 = city.arr(`t.${t.name}.inst`), d0 = site ? site.trees(t.name, a0) : a0, d = new Float32Array([...d0, ...(ring?.near[t.name] ?? [])]), geo = (lite ? [0, 1, 2, 3] : [0, 1, 2]).map(l => city.geo(`t.${t.name}.${l}`, GM)), n = d.length / 8;
+  let mir = null; if (lite) { add(inst(geo[2], d0, 8, TA), treeD, shSt); mir = add(inst(geo[3], d.slice(), 8, TA, true), treeM, refl); }
   else { add(inst(geo[1], d, 8, TA), treeD, shSt); add(inst(geo[2], d, 8, TA), treeM, refl); }
   const g = geo.map(q => add(inst(q, new Float32Array(d.length), 8, TA, true), treeM, main, lite ? 2 : 0)); return { name: t.name, d, n, g, mir, lod: new Int8Array(n).fill(-2), h: t.height, r: Math.max(t.height, 6) }; });
 ring?.own(trees); let nearTree = lite ? [20, 100, ring ? 170 : 330, 230] : [60, 420, 1e9];
@@ -104,6 +108,15 @@ function treeLod(cam) {
       const l = !fr.intersectsSphere(sph) ? -1 : d < nearTree[0] * k ? 0 : d < nearTree[1] * k ? 1 : d < nearTree[2] * k ? 2 : d < k3 * k ? 3 : 4; if (l !== t.lod[i]) { t.lod[i] = l; ch = true; } }
     if (!ch) continue; any = true; const n = [0, 0, 0, 0]; for (let i = 0; i < t.n; i++) { const l = t.lod[i]; if (l >= 0 && l < 4) t.g[l].userData.b.array.set(t.d.subarray(i * 8, i * 8 + 8), n[l]++ * 8); } t.g.forEach((g, l) => upload(g, n[l])); }
   if (flat && any) { let n = 0; const a = ring.mine.userData.b.array; for (const t of trees) for (let i = 0; i < t.n; i++) if (t.lod[i] === 4 && n < 2048) a.set(ring.row(t, i * 8), n++ * 6); upload(ring.mine, n); }
+}
+
+// low planting: three shapes by the distance, the simplest one in the mirrors
+const shrubs = Object.keys(SHRUBS).filter(k => bushes[k]?.length).map(k => { const d = new Float32Array(bushes[k]), n = d.length / 8, geo = [0, 1, 2].map(l => shrubGeo(k, l, lite)); add(inst(geo[lite ? 2 : 1], d, 8, TA), treeD, shSt); add(inst(geo[2], d, 8, TA), treeM, refl);
+  return { k, d, n, g: geo.map(q => add(inst(q, new Float32Array(d.length), 8, TA, true), treeM, main, lite ? 2 : 0)), lod: new Int8Array(n).fill(-2) }; });
+let nearShrub = lite ? [16, 95, 420] : [38, 170, 900];
+function shrubLod(cam) {
+  for (const t of shrubs) { let ch = false; for (let i = 0; i < t.n; i++) { const o = i * 8, r = t.d[o + 4] * 1.1; sph.center.set(t.d[o], t.d[o + 1] + r * .4, t.d[o + 2]); sph.radius = r; const d = cam.position.distanceTo(sph.center), l = d > nearShrub[2] || !fr.intersectsSphere(sph) ? -1 : d < nearShrub[0] ? 0 : d < nearShrub[1] ? 1 : 2; if (l !== t.lod[i]) { t.lod[i] = l; ch = true; } }
+    if (!ch) continue; const n = [0, 0, 0]; for (let i = 0; i < t.n; i++) { const l = t.lod[i]; if (l >= 0) t.g[l].userData.b.array.set(t.d.subarray(i * 8, i * 8 + 8), n[l]++ * 8); } t.g.forEach((g, l) => upload(g, n[l])); }
 }
 
 // grass: 11 blades a tuft
@@ -140,9 +153,9 @@ if (site) lights.push(...site.lights); if (ring) lights.push(...ring.spill); { c
 // signals, cars, people ----------------------------------------------------------------------------------------------
 const tr = new Traffic(M, edge, ring ? (x, z) => 915 - Math.hypot(x, z) : edge), phases = new Float32Array(32), sigM = mat.signal({ uPhase: v(phases) }), sigId = (j, g) => { const q = tr.J.get(j); return q ? Math.min(q.i * 3 + Math.max(g, 0), 31) : 31; };
 for (const s of M.signals) { const src = city.arr(`s.${s.name}.inst`), d = new Float32Array(s.n * 12); for (let i = 0; i < s.n; i++) { d.set(src.subarray(i * 11, i * 11 + 11), i * 12); d[i * 12 + 7] = sigId(...s.who[i]); } const g = inst(city.geo(`s.${s.name}`), d, 12, PA); add(g, sigM, [main, refl]); add(g, mat.depth.prop, shSt); }
-const still = refl.children.length, MAXC = ring ? 44 : 26, farCar = 220, CA = [['iA', 4, 0], ['iC', 4, 4]], carTex = v(city.tex.cars), cars = M.cars.map((c, i) => { const g = inst(city.geo(`c.${c.name}${lite ? '.1' : ''}`, { position: 'p', aN: 'n', uv: 'u' }), new Float32Array(MAXC * 8), 8, CA, true); add(g, mat.car({ uTex: carTex, uBox: v(new T.Vector4(c.x[0], c.x[1], c.w / 2, c.h)) }), [main, refl]); add(g, mat.depth.car, shDy); return g; });
+const still = refl.children.length, MAXC = ring ? 44 : 26, farCar = 220, CA = [['iA', 4, 0], ['iC', 4, 4]], carTex = v(city.tex.cars), cars = M.cars.map((c, i) => { const g = inst(city.geo(`c.${c.name}${lite ? '.1' : ''}`, { position: 'p', aN: 'n', uv: 'u' }), new Float32Array(MAXC * 8), 8, CA, true); add(g, mat.car({ ...around?.u, uTex: carTex, uBox: v(new T.Vector4(c.x[0], c.x[1], c.w / 2, c.h)) }), [main, refl]); add(g, mat.depth.car, shDy); return g; });
 const bq = new T.BufferGeometry(); bq.setAttribute('position', new T.Float32BufferAttribute([0, 0, -1, 0, 0, 1, 1, 0, 1, 0, 0, -1, 1, 0, 1, 1, 0, -1], 3)); const beams = inst(bq, new Float32Array(140 * 8), 8, CA, true); add(beams, mat.beam, main, 15);
-tr.fill(Q.has('cars') ? +Q.get('cars') : ring ? 90 : 24); tr.crowd(Q.has('people') ? +Q.get('people') : 110);
+tr.fill(Q.has('cars') ? +Q.get('cars') : ring ? 52 : 18); tr.crowd(Q.has('people') ? +Q.get('people') : 110);
 const folk = new People({ city, M, mat, inst, add, upload, scenes: { main, refl, shDy }, list: tr.people, lite });
 const movers = refl.children.slice(still).map(o => o.geometry); if (ring) movers.push(ring.cars);        // the photographs for the glass are taken without them
 function moveAll(dt) {
@@ -246,7 +259,7 @@ let rose = false; function glassStep() { const s = u.uSunDir.value, done = rose 
 function frame(dt) {
   u.uTime.value += dt; if (play) applyTime(time + dt * .55); if (glide) { glide.k = Math.min(glide.k + dt / 2.6, 1); const k = glide.k, s = k * k * (3 - 2 * k); applyTime(glide.a + glide.d * s); if (k >= 1) glide = null; }
   flyStep(dt); tagStep(dt); const t = ctl.target; t.x = Math.min(Math.max(t.x, -200), 200); t.z = Math.min(Math.max(t.z, -160), 160); t.y = Math.min(Math.max(t.y, 0), towers ? 90 : 40); if (ring) ctl.maxDistance = ORBIT - Math.hypot(t.x, t.z); ctl.update(dt); if (cam.position.y < 1.2) cam.position.y = 1.2; cam.updateMatrixWorld();
-  renderer.info.reset(); moveAll(dt); rainStep(dt); houseLod(cam); treeLod(cam); grassPlace(cam); towers?.step(dt); const fresh = shadows(towers && (towers.moving || shMoved) && (!lite || tick % 3 === 0) && (shMoved = towers.moving, true)); towers?.shaded(fresh); if (towers?.moving) shMoved = true; tick++; if (!lite || tick & 1) pipe.drawShadow(shDy, pipe.shadowDyn);      // tablets: moving shadows and the mirror take turns
+  renderer.info.reset(); moveAll(dt); rainStep(dt); houseLod(cam); treeLod(cam); shrubLod(cam); grassPlace(cam); towers?.step(dt); const fresh = shadows(towers && (towers.moving || shMoved) && (!lite || tick % 3 === 0) && (shMoved = towers.moving, true)); towers?.shaded(fresh); if (towers?.moving) shMoved = true; tick++; if (!lite || tick & 1) pipe.drawShadow(shDy, pipe.shadowDyn);      // tablets: moving shadows and the mirror take turns
   if (around) glassStep();
   const wet = u.uWet.value > .004, pond = pipe.reflect && (wet || fr.intersectsSphere(pondBox)); u.uReflOn.value = pond ? 1 : 0; if (pond && !(lite && mirrored === wet && (tick & 1 || ring && wet && cam.position.y > 80 && tick & 2))) { mirrored = wet; pipe.drawReflection(refl, cam, wet ? 0 : -.55, lite && (c => mirrorOnly(c, wet))); }     // on a wet day the mirror is the ground
   pipe.render(main, cam, look);

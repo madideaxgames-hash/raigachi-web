@@ -1,6 +1,6 @@
 // The city's materials. The facade, road and roof code follows unreal/scripts/facade_kit.py and road_materials.py.
 import * as T from '../vendor/three.module.js';
-import { HEAD, LIGHT, WINDOW } from './glsl.js';
+import { HEAD, LIGHT, WINDOW, WATER } from './glsl.js';
 
 // pale paints fade in the sun, strong ones keep their colour
 const PALE = `vec3 pale(vec3 c){ float h=max(c.r,max(c.g,c.b)), s=(h-min(c.r,min(c.g,c.b)))/max(h,.001); return mix(c,dot(c,vec3(.3,.6,.1))*vec3(1.02,1.,.965),.55*(1.-smoothstep(.40,.62,s))); }`;
@@ -99,10 +99,10 @@ void main(){
   Surf s=Surf(c,N,r,k==3?1.:.45*spec,ao,0.,emi); o=vec4(lit(vP,s),1.); }`;
 
 const BODY_V = HEAD + `
-in vec3 position; in vec4 aN; in vec3 aC; out vec3 vP, vN, vC; flat out int vK;
+in vec3 position; in vec4 aN; in vec3 aC; out vec3 vP, vN; flat out vec3 vC; flat out int vK;      // vC flat: the random pattern of a roof comes from its colour
 void main(){ vec3 p=position; vP=p; vN=aN.xyz/127.; vC=aC; vK=int(aN.w+.5); gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`;
 const BODY_F = HEAD + LIGHT + PALE + `
-in vec3 vP, vN, vC; flat in int vK; out vec4 o;
+in vec3 vP, vN; flat in vec3 vC; flat in int vK; out vec4 o;
 void main(){ vec3 N=normalize(vN); vec2 q=ue(vP).xy/100.; vec3 c=vec3(.62,.60,.56); float r=.8;
   if(vK==1){                                                   // roof: coats of paint, membrane seams, patches, stains
     bool paint=vC.x>=0.; c=paint?pale(vC):vec3(.32,.31,.29); if(paint) c=mix(c,vec3(dot(c,vec3(.3,.6,.1))),.22)*.84; float seed=h1(floor(c.xy*911.)+c.z*77.); float a=seed*6.2831853;
@@ -290,13 +290,28 @@ in vec3 position; in vec4 aN; in vec2 uv; in vec4 iA; in vec4 iC; out vec3 vP, v
 void main(){ float c=cos(iA.w),s=sin(iA.w); mat3 R=mat3(c,0,-s,0,1,0,s,0,c); vec3 p=R*position+iA.xyz; vP=p; vN=R*(aN.xyz/127.); vU=vec3(uv,aN.w); vL=position; vC=iC;
   gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`;
 const CAR_F = HEAD + LIGHT + `uniform sampler2DArray uTex; uniform vec4 uBox; in vec3 vP, vN, vU, vL; in vec4 vC; out vec4 o;   // uBox: x min, x max, half width, height
-void main(){ float fade=abs(vC.w); if(h1(floor(gl_FragCoord.xy))>fade) discard; vec4 t=texture(uTex,vec3(vU.xy,floor(vU.z+.5))); vec3 b=t.rgb; vec3 N=normalize(vN);
+// what the lacquer mirrors: above, the town photographed for the glass of the towers (around.js), lifted so that the houses stand over the car; below, the road
+#ifdef CITY
+uniform samplerCube uEnv; uniform vec4 uEnvC;
+#endif
+vec3 carSees(vec3 R, float sh){ vec3 road=vec3(.075)*(uSunCol*max(uSunDir.y,0.)*(.35+.65*sh)+mix(uHorizon,uZenith,.4)*.9)+vec3(.030,.022,.012)*uLampOn, up;
+#ifdef CITY
+  vec3 d=vec3(R.x,max(R.y,0.)*1.05-.12*(1.-smoothstep(0.,.55,R.y)),R.z)*70.+vec3(vP.x-uEnvC.x,0.,vP.z-uEnvC.y)*.55; up=textureLod(uEnv,d,clamp(log2(length(fwidth(R))*float(textureSize(uEnv,0).x)*.64),1.,5.)).rgb;
+#else
+  up=skyCol(vec3(R.x,max(R.y,0.),R.z))*mix(.35,1.,smoothstep(.02,.22,R.y));
+#endif
+  return mix(road,up,smoothstep(-.05,.03,R.y)); }
+void main(){ float fade=abs(vC.w); if(h1(floor(gl_FragCoord.xy))>fade) discard; vec4 t=texture(uTex,vec3(vU.xy,floor(vU.z+.5))); vec3 b=t.rgb; vec3 V=normalize(cameraPosition-vP), G=cross(dFdx(vP),dFdy(vP)); G=dot(G,G)>1e-20?normalize(G):V; if(dot(G,V)<0.) G=-G;
+  float nn=dot(vN,vN); vec3 N=nn>1e-4?vN*inversesqrt(nn):G; if(dot(N,G)<-.05) N=G;      // some thin faces of the models have a wrong normal or none; the length is asked, because the Windows compiler drops tests for NaN
   float mx=max(b.r,max(b.g,b.b)),mn=min(b.r,min(b.g,b.b)); float paint=smoothstep(.62,.8,mn); float red=smoothstep(.12,.3,b.r-max(b.g,b.b)*1.4)*step(vL.x,uBox.x*.55); float dark=smoothstep(.09,.03,mx);
   vec3 c=mix(b,vC.rgb*b,paint); float r=mix(mix(.55,.22,paint),.08,dark*step(.55*uBox.w,vL.y)); vec3 e=vec3(0);
   bool front=vL.x>uBox.y-.42&&N.x*0.+abs(vL.z)>uBox.z*.42&&vL.y>uBox.w*.28&&vL.y<uBox.w*.62; float brake=vC.w<0.?1.:0.;
   if(front&&mx>.15) e+=vec3(1.,.93,.78)*uCarOn*5.*smoothstep(uBox.y-.42,uBox.y-.1,vL.x);
   e+=red*vec3(1.,.05,.03)*(uCarOn*1.6+brake*3.);
-  o=vec4(lit(vP,Surf(c,N,r,1.,mix(.5,1.,smoothstep(.0,.7,vL.y)),0.,e)),1.); }`;
+  float glass=(1.-smoothstep(.10,.20,mx))*step(.52*uBox.w,vL.y), coat=max(paint,glass), low=mix(.35,1.,smoothstep(.1,.6,vL.y)); vec3 R=reflect(-V,N); float F=mix(.15,.20,glass); F+=(1.-F)*pow(clamp(1.-dot(N,V),0.,1.),4.5);
+  gSky=1.-coat; vec3 l=lit(vP,Surf(c*mix(mix(1.,.86,paint),.30,glass),N,r,1.,mix(.5,1.,smoothstep(.0,.7,vL.y)),0.,e));
+  if(coat>.01){ float sh=gSun; l=l*(1.-F*coat*.7)+carSees(R,sh)*F*coat*low+uSunCol*sh*(1.-uRain)*coat*(pow(max(dot(R,uSunDir),0.),900.)*14.+pow(max(dot(R,uSunDir),0.),70.)*.45*paint); }
+  o=vec4(l,1.); }`;
 
 const TOWER_V = HEAD + `uniform vec3 uAt; in vec3 position; in vec4 aN; in vec2 uv; in vec4 aC; out vec3 vP, vN, vL; out vec2 vU; out vec4 vC;
 void main(){ vL=position; vP=position+uAt; vN=aN.xyz/127.; vU=uv; vC=aC; gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }`;
@@ -306,9 +321,8 @@ void main(){ vec3 N=normalize(vN); if(!gl_FrontFacing) N=-N; vec3 c=texture(uAtl
 const TGLASS_F = HEAD + LIGHT + WINDOW + `in vec3 vP, vN, vL; in vec2 vU; in vec4 vC; out vec4 o;
 void main(){ vec3 N=normalize(vN); if(!gl_FrontFacing) N=-N; vec3 e=vec3(0); if(vC.r<uLit*1.15&&uLampOn>.001) e=roomLight(vC.g,.35+.5*vC.b,fract(vC.g*13.))*uWinGlow*uLampOn*.62*(.75+.25*fract(vP.y/3.));
   o=vec4(lit(vP,Surf(vec3(.03,.04,.045),N,.06,1.,1.,0.,e)),1.); }`;
-const POOL_F = HEAD + LIGHT + `in vec3 vP, vN, vL; in vec2 vU; in vec4 vC; out vec4 o;
-void main(){ vec2 p=vP.xz; float c1=vn(p*2.+uTime*.5),c2=vn(p*2.7-uTime*.4); float ca=pow(1.-abs(c1-c2),7.); vec3 c=vec3(.05,.42,.55)+ca*.12;
-  o=vec4(lit(vP,Surf(c,vec3(0,1,0),.08,1.,1.,0.,vec3(.03,.45,.62)*uLampOn*(.55+.7*ca))),1.); }`;
+const POOL_F = HEAD + LIGHT + WATER + `in vec3 vP, vN, vL; in vec2 vU; in vec4 vC; out vec4 o;
+void main(){ o=vec4(pool(vL.xz,vec2(1e3),vP,vec4(1,0,0,1)),1.); }`;
 
 // people: skinned in the vertex shader; the bone matrices of every frame of every clip lie in one texture
 const MAN_V = HEAD + `
@@ -353,7 +367,7 @@ void main(){ vec3 d=normalize(vD); vec3 c=skyCol(d); float s=dot(d,uSunDir); c+=
   o=vec4(c,1.); }`;
 
 export function makeMaterials(shared, lite) {
-  const mk = (v, f, u = {}, o = {}) => new T.RawShaderMaterial({ glslVersion: T.GLSL3, defines: lite ? { LITE: 1 } : {}, vertexShader: v.trim(), fragmentShader: f.trim(), uniforms: { ...shared, ...u }, ...o });
+  const mk = (v, f, u = {}, o = {}) => new T.RawShaderMaterial({ glslVersion: T.GLSL3, defines: { ...lite && { LITE: 1 }, ...u.uEnv && { CITY: 1 } }, vertexShader: v.trim(), fragmentShader: f.trim(), uniforms: { ...shared, ...u }, ...o });
   const add = { transparent: true, depthWrite: false, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneFactor, blendEquation: T.AddEquation };
   const two = { side: T.DoubleSide };
   return {

@@ -90,7 +90,8 @@ const CAR_V = HEAD + `in vec4 position; in vec3 aN; in vec4 iA, iC, iD; out vec3
 void main(){ vec3 p=position.xyz; int k=int(position.w+.5); if(k==1) p.x=mix(p.x,sign(p.x)*.47,iD.w); p*=iD.xzy; float c=cos(iA.w),s=sin(iA.w); mat3 R=mat3(c,0,-s,0,1,0,s,0,c); vP=R*p+iA.xyz; vN=R*aN; vC=iC; vK=k; vH=position.y; gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }`;
 const CAR_F = HEAD + RING + `in vec3 vP; flat in vec3 vN; flat in vec4 vC; flat in int vK; in float vH; out vec4 o;
 void main(){ if(abs(vC.w)<.5) discard; vec3 c=vC.rgb*.8,e=vec3(0); if(vK==1&&vH<.93&&abs(vN.y)<.5) c=vec3(.03,.035,.04)+uZenith*.06; if(vK==2){ c=vec3(.6); e=vec3(1.,.93,.78)*uCarOn*6.; } if(vK==3){ c=vec3(.3,.02,.02); e=vec3(1.,.05,.03)*(uCarOn*2.2+step(vC.w,0.)*3.); }
-  o=vec4(veil(c*(ringLight(vP,vN,.75,farShadow(vP,vec3(0,1,0)),0.)+poolLight(vP,vN))+e,vP),1.); }`;
+  vec3 V=normalize(cameraPosition-vP), R=reflect(-V,vN); float F=vK<2?.09+.91*pow(1.-max(dot(vN,V),0.),5.):0.; R.y=abs(R.y);
+  o=vec4(veil(c*(ringLight(vP,vN,.75,farShadow(vP,vec3(0,1,0)),0.)+poolLight(vP,vN))+skyCol(R)*F*.8+e,vP),1.); }`;
 const PASS_V = `in vec3 position; out vec2 vUv; void main(){ vUv=position.xy*.5+.5; gl_Position=vec4(position.xy,0.,1.); }`;
 const DEPTH_F = HEAD + `out vec4 o; void main(){ o=vec4(1.); }`;
 

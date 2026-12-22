@@ -1,6 +1,7 @@
 // Loads the packed piece: <name>.json (what is where) and <name>.bin (typed arrays), textures.
 import * as T from '../vendor/three.module.js';
 import { PALMS, palmGeo, palmSize, palmPaint } from './palm.js';
+import { shrubPaint } from './shrub.js';
 const TYPES = { f32: Float32Array, u32: Uint32Array, u16: Uint16Array, i8: Int8Array, u8: Uint8Array, i16: Int16Array };
 
 // tools/web_site.py packs the .bin files with gzip (the first bytes tell); a server may also have unpacked them already
@@ -35,7 +36,7 @@ export async function loadCity(name, onProgress, lite) {
     t.colorSpace = T.SRGBColorSpace; t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.anisotropy = lite ? 1 : 4;
     t.generateMipmaps = true; t.needsUpdate = true; return t;
   };
-  const [people, ground, mask, trees, cars, tower, maskPx, groundPx] = await Promise.all([layers('people.webp'), texture(name + '_ground.webp'), texture(name + '_mask.webp'), layers('trees.webp', palmPaint), layers('cars.webp'), texture('tower.webp', true), pixels(name + '_mask.webp'), pixels(name + '_ground.webp')]);
+  const [people, ground, mask, trees, cars, tower, maskPx, groundPx] = await Promise.all([layers('people.webp'), texture(name + '_ground.webp'), texture(name + '_mask.webp'), layers('trees.webp', (d, w) => { palmPaint(d, w); shrubPaint(d, w); }), layers('cars.webp'), texture('tower.webp', true), pixels(name + '_mask.webp'), pixels(name + '_ground.webp')]);
   onProgress(.9);
   return { meta, arr, geo, has, maskPx, groundPx, tex: { people, ground, mask, trees, cars, tower } };
 }

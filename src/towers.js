@@ -3,9 +3,10 @@
 // each with its own shift of the wave, so the battens climb the tower as ribbons. A storey can be picked: it glows, the ones above it
 // rise and the plan inside is seen. The plan and the flats are only an example, not the client's data.
 import * as T from '../vendor/three.module.js';
-import { HEAD, LIGHT, NOISE } from './glsl.js';
+import { HEAD, LIGHT, NOISE, WATER } from './glsl.js';
 import { AROUND } from './around.js';
 import { openFlat } from './flat.js';
+import { plant } from './shrub.js';
 
 const R = 6.5, AX = 4.5, AZ = 2, PER = 4 * AX + 4 * AZ + 2 * Math.PI * R, LIFT = 16, BASE = .42;          // the plan: a rounded 22 x 17 m rectangle
 export const AREA = Math.round((2 * (AX + R)) * (2 * (AZ + R)) - (4 - Math.PI) * R * R);
@@ -99,7 +100,7 @@ vec3 pane(float x, float n, float f, vec3 W, float dist, float d, bool hall){
   vec3 col=I*mix(vec3(.78,.86,.84),vec3(1.02,1.,.94),uLampOn)*(1.-F)*mix(.45,1.,smoothstep(.03,.17,d))+(S*vec3(.95,1.,1.02)+sun)*F; if(vG.x>.001) col+=vec3(1.,.50,.14)*vG.x*mix(5.,1.5,uNight)*.03;
   return mix(col,mix(uHorizon,uVoid,.35),1.-exp(-dist*uFog*exp(-max(vP.y,0.)*.012))); }
 `;
-const FLOOR_F = HEAD + LIGHT + `
+const FLOOR_F = HEAD + LIGHT + WATER + `uniform vec4 uAx;
 in vec3 vP, vN, vS, vR; flat in ivec2 vK; flat in vec4 vB; flat in vec3 vG; in vec2 vT; out vec4 o; const float PERIM=${PER.toFixed(4)};
 ${ROOM}${PANE}void main(){ gLag=vG.z; int p=vK.x; vec3 N=normalize(vN), c=vec3(.8), e=vec3(0); float f=vB.x, rough=.8, spec=.2, ao=1., m=vS.x*PERIM; vec3 W=vP-cameraPosition; float dist=length(W); W/=dist; if(dot(N,W)>0.) N=-N;
   if(p==0){ c=vec3(.80,.775,.735)*(.94+.10*fbm3(vec2(m*.35,(vS.z+vB.x*3.2)*.6))); c*=mix(.62,1.,smoothstep(-.28,-.22,vS.z)); e=vec3(1.,.66,.36)*uLampOn*.85*mix(smoothstep(-.17,-.20,vS.z),.35,smoothstep(.04,.2,fwidth(vS.z))); }
@@ -114,7 +115,7 @@ ${ROOM}${PANE}void main(){ gLag=vG.z; int p=vK.x; vec3 N=normalize(vN), c=vec3(.
   else if(p==6){ c=vec3(.16,.105,.065); rough=.4; spec=.7; }
   else if(p==7){ c=vec3(.36,.25,.16); if(vK.y==2){ vec2 a=abs(vS.xy)-vec2(4.5,2.0); float d=length(max(a,0.))+min(max(a.x,a.y),0.)-6.5, px=fwidth(d);      // the roof terrace: a wooden deck, lawns, a pool
       float w=fract(vS.x*6.5); c=vec3(.36,.25,.16)*(.92+.16*h1(vec2(floor(vS.x*6.5),floor(vS.y/2.4))))*mix(1.,.75+.25*smoothstep(0.,.12,w),1.-smoothstep(.02,.2,fwidth(vS.x*6.5)));
-      float in_=max(abs(d+1.6)-1.5,0.), k=abs(vS.x)<5.?0.:1.; if(vS.y>0.&&k<.5){ float e2=max(abs(d+1.6)-1.5,abs(vS.x)-4.6); if(e2<0.){ vec2 q=vP.xz; float ca=pow(1.-abs(vn(q*2.+uTime*.5)-vn(q*2.7-uTime*.4)),7.); c=vec3(.05,.42,.55)+ca*.12; rough=.08; spec=1.; e=vec3(.03,.45,.62)*uLampOn*(.55+.7*ca); } else if(e2<.3) c=vec3(.62,.60,.56); }
+      float in_=max(abs(d+1.6)-1.5,0.), k=abs(vS.x)<5.?0.:1.; if(vS.y>0.&&k<.5){ vec2 b=vec2(vS.x,vS.y-6.9); float e2=max(abs(b.x)-4.5,abs(b.y)-1.5); if(e2<0.){ o=vec4(pool(b,vec2(4.5,1.5),vP,uAx),1.); return; } else if(e2<.3) c=vec3(.62,.60,.56)*mix(1.,.72+.28*smoothstep(0.,.05,abs(fract(max(abs(b.x)-4.5,0.)>0.?b.y/.75:b.x/.75)-.5)),1.-clamp(px*12.,0.,1.)); }
       else if(in_<=0.&&abs(abs(vS.x)-5.4)>.5){ c=mix(vec3(.085,.135,.028),vec3(.15,.185,.050),vn(vP.xz*2.))*(.8+.4*h1(floor(vP.xz*18.))); rough=.95; } } }
   else if(p==8){ c=vec3(.42,.40,.37); e=c*vec3(1.,.74,.46)*uLampOn*.25; }
   else c=vec3(.30,.29,.27)*(.9+.2*fbm3(vP.xz));
@@ -152,10 +153,10 @@ export function clearSite(M, city, rand, u) {
   const body = new T.BufferGeometry(); for (const [k, a, w] of [['position', P, 9], ['aN', N, 12], ['aC', C, 9]]) { const q = new a.constructor(keep.length * w); keep.forEach((i, j) => q.set(a.subarray(i * w, i * w + w), j * w)); body.setAttribute(k, new T.BufferAttribute(q, w / 3)); }
   const rows = {}, put = (n, a, b, s, h = s) => { const [x, z] = web(a, b); (rows[n] ??= []).push(x, .1, z, rand(a, b) * 6.28, s, h, rand(b, a), 0); };
   PALMS.forEach(([a, b], i) => put('MT_PM_V97_Roystonea_regia_01_01', a, b, .62, .66 + .08 * rand(i, 2))); TREES.forEach(([a, b, s], i) => put(i % 3 ? 'SM_Millettia_pinnata_01' : 'SM_Samanea_saman_01', a, b, s * (i % 3 ? 1.15 : .72)));
-  for (let i = 0; i < 90; i++) { const b = BEDS[i % 6], x = b[0] + (rand(i, 3) * 2 - 1) * (b[2] - .5), z = b[1] + (rand(i, 7) * 2 - 1) * (b[3] - .5); put(i % 4 ? 'SM_Mangifera_indica_01' : 'SM_Bauhinia_purpurea_01', x, z, .15 + .13 * rand(i, 5)); }
+  const shrubs = plant(BEDS, TREES, rand); for (const k in shrubs) { const q = shrubs[k], o = []; for (let i = 0; i < q.length; i += 4) { const [x, z] = web(q[i], q[i + 1]); o.push(x, .16, z, rand(q[i], q[i + 1]) * 6.28, q[i + 2], q[i + 3], rand(q[i + 1], q[i]), 0); } shrubs[k] = o; }
   const lights = []; for (const t of TOWERS) for (const [a, b] of [[13.5, 0], [-13.5, 0], [0, 11], [0, -11]]) { const [x, z] = web(t.at[0] + a, t.at[1] + b); lights.push({ p: [x, 4.6, z], r: 15, c: [30, 20, 10.5], cone: 1, glow: .28 }); }
   const K = .4, lamp = M.lamps[0], posts = []; [[-1, 17.5, 0], [-6.9, 34, 1], [4.8, 38, 2], [-31, 34, 3], [-7.5, 43.5, 1], [28.6, 38, 2], [-31, 11, 0], [28.6, 14, 2]].forEach(([a, b, q]) => { const [x, z] = web(a, b), w = q * 1.571 + .5, c = Math.cos(w), s = Math.sin(w), hx = lamp.head[0] * K; posts.push(x, .15, z, w, K * 1.3, K, K * 1.3, 0, 1, .62, .30, 1); lights.push({ p: [x + c * hx * 1.3, .15 + lamp.head[1] * K, z - s * hx * 1.3], r: 14, c: [19, 12.5, 6.8], cone: 1, glow: .34 }); });
-  return { off, body, lights, lamps: (n, d) => n === lamp.name ? new Float32Array([...d, ...posts]) : d, trees: (n, d) => { const k = []; for (let i = 0; i < d.length; i += 8) if (!off(d[i], d[i + 2], .5)) k.push(...d.subarray(i, i + 8)); return new Float32Array([...k, ...(rows[n] ?? [])]); } };
+  return { off, body, lights, shrubs, lamps: (n, d) => n === lamp.name ? new Float32Array([...d, ...posts]) : d, trees: (n, d) => { const k = []; for (let i = 0; i < d.length; i += 8) if (!off(d[i], d[i + 2], .5)) k.push(...d.subarray(i, i + 8)); return new Float32Array([...k, ...(rows[n] ?? [])]); } };
 }
 
 export function buildTowers({ u, mat, main, refl, ground, around, shSt, shFar, lite, inst }) {
