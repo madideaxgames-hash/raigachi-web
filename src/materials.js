@@ -253,18 +253,21 @@ out vec3 vP, vN; out vec3 vU; out vec4 vA; flat out vec2 vS; uniform float uWind
 void main(){ float c=cos(iA.w),s=sin(iA.w); mat3 R=mat3(c,0,-s,0,1,0,s,0,c); vec3 p=position*iB.xyx; float hgt=p.y;
   p=R*p; float ph=iB.z*40.+iA.x*.07+iA.z*.05; float bend=hgt*hgt*.00042*uWind;
   p.xz+=vec2(sin(uTime*.9+ph)+.5*sin(uTime*2.1+ph*1.7),cos(uTime*.7+ph*1.3))*bend;
-  if(aA.z>.5){ float f=uTime*(2.2+aA.y*2.)+aA.y*50.; p+=vec3(sin(f),sin(f*1.3)*.7,cos(f*.9))*.035*uWind*iB.x; }
+  if(aA.w>0.){ float f=uTime*1.15+aA.y*40.+ph; p+=vec3(sin(f),.8*sin(f*1.31+1.),cos(f*.87))*aA.w*aA.w*.17*uWind*iB.x; }       // a palm: the whole frond moves
+  else if(aA.z>.5){ float f=uTime*(2.2+aA.y*2.)+aA.y*50.; p+=vec3(sin(f),sin(f*1.3)*.7,cos(f*.9))*.035*uWind*iB.x; }
   p+=iA.xyz; vP=p; vN=normalize(R*(aN.xyz/127.)); vU=vec3(uv,aN.w); vA=aA; vS=vec2(iB.z,iB.w); gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`;
 // the small mip levels lose thin leaves: raise the alpha with the level; a soft edge goes to the MSAA samples
 const LEAF_A = `float leafAlpha(float a, vec2 uv, bool palm){ vec2 d=fwidth(uv)*512.; float m=max(log2(max(d.x,d.y)),0.); float s=clamp((a*(1.+m*.22)-.45)/max(fwidth(a),.06)+.5,0.,1.); return palm?mix(s,clamp(a*1.9,0.,1.),clamp(m-1.,0.,1.)):s; }`;
 export const TREE_F = HEAD + LIGHT + LEAF_A + `
 uniform sampler2DArray uTex; in vec3 vP, vN, vU; in vec4 vA; flat in vec2 vS; out vec4 o;
-void main(){ vec4 t=texture(uTex,vec3(vU.xy,floor(vU.z+.5))); float al=1.; if(vA.z>.5){ al=leafAlpha(t.a,vU.xy,vU.z>.5&&vU.z<3.5); if(al<.02) discard; } vec3 c=t.rgb; vec3 N=normalize(vN); bool leaf=vA.z>.5;
-  if(leaf){ float k=vA.y; int L=int(vU.z+.5); c*=.72+.5*k; c=mix(c,c*vec3(1.3,1.05,.62),step(.9,k)*.6); c*=mix(vec3(.84,1.,.92),vec3(1.12,1.,.86),vS.x);
+void main(){ vec4 t=texture(uTex,vec3(vU.xy,floor(vU.z+.5))); float al=1.; if(vA.z>.5){ al=leafAlpha(t.a,vU.xy,vU.z>.5&&vU.z<3.5); if(al<.02) discard; } vec3 c=t.rgb; vec3 N=normalize(vN); bool leaf=vA.z>.5; float pl=vU.z+.5;
+  bool palm=pl>=1.&&pl<3.;
+  if(palm){ float old=(leaf?vA.z*2.04-1.04:vA.z*2.04)*mix(.30,1.,smoothstep(.1,.7,fract(vS.x*13.)))*(leaf?mix(.62,1.,vU.y):.7); if(leaf||vU.x>.5&&vU.x<.75) c=mix(c,dot(c,vec3(.3,.6,.1))*vec3(2.65,1.52,.32),clamp(old,0.,1.)*.92)*mix(.86,1.16,fract(vA.y*7.+vS.x*3.)); }     // palms: colours come from the picture, old fronds turn orange
+  else if(leaf){ float k=vA.y; int L=int(vU.z+.5); c*=.72+.5*k; c=mix(c,c*vec3(1.3,1.05,.62),step(.9,k)*.6); c*=mix(vec3(.84,1.,.92),vec3(1.12,1.,.86),vS.x);
     if(vS.y>.5&&k>.89) c=min(dot(t.rgb,vec3(.3,.6,.1))*vec3(6.4,4.1,.3),vec3(.8));   // cassia: hanging yellow flowers
-    float l=dot(c,vec3(.3,.6,.1)); if(L>=1&&L<=3) c=l*mix(vec3(.84,1.10,.30),vec3(1.10,1.06,.32),k*k)*(L==2?.60:.74); else if(c.g>=max(c.r,c.b)) c=mix(c,l*vec3(1.02,1.12,.30),.74)*1.42; }
+    float l=dot(c,vec3(.3,.6,.1)); if(c.g>=max(c.r,c.b)) c=mix(c,l*vec3(1.02,1.12,.30),.74)*1.42; }
   else c*=1.1;
-  o=vec4(lit(vP,Surf(c,N,leaf?.55:.9,leaf?.35:.2,vA.x,leaf?1.:0.,vec3(0))),al); }`;
+  o=vec4(lit(vP,Surf(c,N,leaf?.55:.9,palm?.15:leaf?.35:.2,vA.x,leaf?1.:0.,vec3(0))),al); }`;
 
 // leaves lit by the corner of each card
 const LEAF_V = '#define VERT\n#define VLIT\n' + HEAD + LIGHT + TREE_V.slice(HEAD.length).replace('out vec3 vP, vN; out vec3 vU;', 'out mediump vec3 vM, vG; out vec3 vU;').replace('vP=p; vN=normalize(R*(aN.xyz/127.));', 'vec3 ad; float k; vM=lightOnly(p,normalize(R*(aN.xyz/127.)),aA.x,step(.5,aA.z),ad,k); vM*=k; vG=ad;');
