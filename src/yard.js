@@ -1,8 +1,8 @@
 // The ground at the towers: a drive with canopies at the doors, a pool with a fountain, a garden path, benches, lamps, a few people and cars.
 // Everything is in the site's own metres: a along the main road, b away from it.
 import * as T from '../vendor/three.module.js';
-import { HEAD, LIGHT, WATER } from './glsl.js?v=bb3f8e20';
-import { plant } from './shrub.js?v=bb3f8e20';
+import { HEAD, LIGHT, WATER } from './glsl.js?v=1fbf8ffc';
+import { plant } from './shrub.js?v=1fbf8ffc';
 
 export const Y = .16;
 // beds: middle, half size. The first is the green strip between the drive and the pavement, the last the garden behind the towers

@@ -29,9 +29,9 @@
   #share { display: flex; gap: 2px; height: 28px; margin-bottom: 10px; } #share button canvas { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 4px; } #share button span { position: relative; } #share button { position: relative; background: none; border: 0; padding: 0 0 0 8px; text-align: left; font-size: 12px; font-weight: 600; color: #fff; min-width: 0; cursor: default; } .key { display: flex; flex-wrap: wrap; gap: 4px 16px; color: var(--dim); font-size: 13px; } .key canvas, .dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; } .dot { border-radius: 50%; width: 8px; height: 8px; }
   .scroll { overflow-x: auto; margin: 0 -18px; padding: 0 18px; } table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; } th { text-align: left; font-weight: 500; font-size: 13px; color: var(--dim); padding: 0; white-space: nowrap; border-bottom: 1px solid var(--base); } th button { background: none; border: 0; padding: 7px 8px; cursor: pointer; width: 100%; text-align: inherit; } .n { text-align: right; } th[aria-sort=descending] { color: var(--ink); } th[aria-sort=descending] button::after { content: " ↓"; } th[aria-sort=ascending] button::after { content: " ↑"; }
   td { padding: 7px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; } td:first-child, th:first-child button { padding-left: 0; } td a { font-weight: 650; } tr.on td { background: var(--none); } td.bar { width: 26%; min-width: 110px; } td.bar canvas { height: 12px; border-radius: 0 4px 4px 0; min-width: 2px; } .in { color: var(--dim); margin-left: 8px; } .in > .thin { display: none; }
-  #more { margin-top: 12px; } details { margin-top: 12px; color: var(--dim); } details table { color: var(--ink); width: auto; margin-top: 8px; } details td, details th { padding: 4px 18px 4px 0; } summary { cursor: pointer; font-size: 13px; }
+  #more, #moreLands { margin-top: 12px; } #landBox th { padding: 7px 8px; } #landBox th:first-child { padding-left: 0; } #landBox td:first-child { font-weight: 650; white-space: normal; } #landBox .none td { color: var(--dim); font-weight: 400; } details { margin-top: 12px; color: var(--dim); } details table { color: var(--ink); width: auto; margin-top: 8px; } details td, details th { padding: 4px 18px 4px 0; } summary { cursor: pointer; font-size: 13px; }
   #tip { position: fixed; z-index: 9; pointer-events: none; max-width: 260px; padding: 9px 12px; border-radius: 8px; background: var(--card); border: 1px solid var(--line); box-shadow: 0 6px 24px rgba(0,0,0,.18); font-size: 13px; color: var(--dim); } #tip strong { display: block; color: var(--ink); font-size: 14px; } #tip div { display: flex; justify-content: space-between; gap: 18px; } #tip div b { color: var(--ink); font-weight: 600; order: 2; }
-  #empty { padding: 44px 20px; text-align: center; color: var(--dim); } #empty b { display: block; color: var(--ink); font-size: 17px; margin-bottom: 4px; } #door { max-width: 380px; margin: 60px auto; } #door input { width: 100%; height: 38px; margin: 10px 0; padding: 0 11px; border: 1px solid var(--base); border-radius: 8px; background: var(--card); } #door button { height: 38px; padding: 0 18px; border: 0; border-radius: 8px; background: var(--go); color: var(--card); font-weight: 600; cursor: pointer; }
+  #empty { padding: 44px 20px; text-align: center; color: var(--dim); } #empty b { display: block; color: var(--ink); font-size: 17px; margin-bottom: 4px; } #door { max-width: 380px; margin: 60px auto; } #door input { width: 100%; height: 38px; margin: 10px 0; padding: 0 11px; border: 1px solid var(--base); border-radius: 8px; background: var(--card); } #doorSay { margin: 12px 0 0; padding: 9px 13px; border-radius: 8px; background: #ffd9d6; color: #5c1210; } #door button[disabled] { opacity: .6; cursor: default; } #door button { height: 38px; padding: 0 18px; border: 0; border-radius: 8px; background: var(--go); color: var(--card); font-weight: 600; cursor: pointer; }
   :focus-visible { outline: 2px solid var(--go); outline-offset: 2px; } #body.old { opacity: .55; }
   @media (max-width: 1000px) { #grid { grid-template-columns: minmax(0, 1fr); } #tiles { grid-template-columns: 1fr 1fr; } #main { order: -1; } }
   @media (max-width: 560px) { .wrap { padding: 14px 12px 32px; } .card { padding: 14px; } .scroll { margin: 0 -14px; padding: 0 14px; } #tiles b { font-size: 26px; } #board { gap: 12px; } #say { margin-left: 0; width: 100%; } .wide { display: none; } td.bar { min-width: 44px; width: auto; } td, th button { padding-left: 5px; padding-right: 5px; } table { font-size: 13px; } .in > .thin { display: inline; } .cell { height: 24px; } }
@@ -41,10 +41,10 @@
 <div class="wrap">
   <header><h1>Statistics</h1><a href="./" target="city">Open the 3D city</a><a href="./crm.html" id="crm" hidden>Apartments</a><button class="link" id="csv" hidden>Download for Excel</button><a id="web" target="_blank" hidden>On the internet</a><span id="say" role="status">Loading</span></header>
   <p id="note" role="note" hidden></p>
-  <form id="door" class="card" hidden><label for="key"><b>The key of the statistics</b></label><input id="key" type="password" autocomplete="current-password"><button>Show</button></form>
+  <form id="door" class="card" hidden><label for="key"><b>The key of the statistics</b></label><input id="key" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Paste the key here"><button id="show">Show</button><p id="doorSay" role="alert" hidden></p></form>
   <div id="body" hidden>
     <div id="filters"><span class="set" id="when" role="group" aria-label="Period"></span><span class="set" id="what" role="group" aria-label="What is compared"></span><span class="set" id="from" role="group" aria-label="Where the visitors came"></span></div>
-    <div id="empty" class="card" hidden><b>No visits in this period</b><span></span></div>
+    <div id="empty" class="card" hidden><b></b><span></span><p><a href="?sample">See an example of the full page</a></p></div>
     <div id="full">
       <div id="tiles"></div>
       <div id="grid">
@@ -54,6 +54,7 @@
         </div>
         <div id="main">
           <section class="card"><h2 id="daysName"></h2><p class="sub" id="daysSay"></p><div id="days"><div id="cols"></div></div><details><summary>As a table</summary><table><thead><tr><th>Time</th><th class="n">Visits</th><th class="n">Apartment views</th></tr></thead><tbody id="dayRows"></tbody></table></details></section>
+          <section class="card"><h2>Countries</h2><p class="sub" id="landSay"></p><div class="scroll" id="landBox"><table><thead><tr><th>Country</th><th></th><th class="n">Visits</th><th class="n">Share</th><th class="n">Views</th><th class="n wide">Time on apartments</th></tr></thead><tbody id="lands"></tbody></table></div><button class="link" id="moreLands"></button></section>
           <section class="card"><h2 id="listName"></h2><p class="sub" id="listSay"></p><div class="scroll"><table><thead><tr id="head"></tr></thead><tbody id="rows"></tbody></table></div><button class="link" id="more"></button></section>
         </div>
       </div>
@@ -63,13 +64,13 @@
 <div id="tip" role="tooltip" hidden></div>
 <script>if (/SamsungBrowser/.test(navigator.userAgent)) document.documentElement.classList.add('dark');   // its dark theme repaints light pages and tells nobody</script>
 <script type="module">
-import { ALL, DOORS, FLOORS, SIDE, STATUS, idOf, loadTable, number } from './src/flats.js?v=9fe80f6b';
+import { ALL, DOORS, FLOORS, SIDE, STATUS, idOf, loadTable, number } from './src/flats.js?v=1fbf8ffc';
 const $ = id => document.getElementById(id), el = (tag, set = {}, ...kids) => { const e = Object.assign(document.createElement(tag), set); e.append(...kids); return e; };
 // a spot of a colour from the style: Samsung's browser repaints the backgrounds of a page at night, but not a canvas
 const ink = (name, c = '') => { const e = el('canvas', { width: 1, height: 1, className: c }), g = e.getContext('2d'); g.fillStyle = getComputedStyle(document.documentElement).getPropertyValue(name).trim(); g.fillRect(0, 0, 1, 1); return e; };
 const Q = new URLSearchParams(location.search), url = document.querySelector('meta[name=stats]').content, sample = Q.has('sample') || !url, away = url.startsWith('http');
 const PERIODS = [['day', 'Today'], ['week', '7 days'], ['month', '30 days'], ['all', 'All time']], WHAT = [['n', 'Views'], ['s', 'Time']], MODES = [['Inside', '--mark'], ['On the tower', '--p2'], ['View from the balcony', '--p3']], DEV = [['phone', 'phones'], ['tablet', 'tablets'], ['computer', 'computers']], DAY = 864e5;
-let data = { home: [], site: null }, table = {}, when = 'week', what = 'n', from = 'site', by = ['main', -1], open = false, on = '';
+let data = { home: [], site: null }, table = {}, when = 'week', what = 'n', from = 'site', by = ['main', -1], open = false, on = '', allLands = false;
 
 const time = s => { s = Math.round(s); return s < 60 ? `${s} s` : s < 3600 ? `${Math.floor(s / 60)} min${s % 60 ? ` ${s % 60} s` : ''}` : `${Math.floor(s / 3600)} h ${Math.round(s % 3600 / 60)} min`; }, many = (n, w) => `${n.toLocaleString('en')} ${w}${n === 1 ? '' : 's'}`, start = t => new Date(t).setHours(0, 0, 0, 0), dayOf = (t, k) => { const d = new Date(start(t)); d.setDate(d.getDate() + k); return +d; };
 const flats = ALL.map(p => ({ ...p, id: idOf(p), no: number(p.f, p.q), side: SIDE[p.q] })), byId = new Map(flats.map(f => [f.id, f]));
@@ -79,25 +80,28 @@ const secret = { get key() { try { return localStorage.getItem('stats-key') ?? '
 { const k = /^#key=(.+)$/.exec(location.hash); if (k) { secret.key = decodeURIComponent(k[1]); history.replaceState(null, '', location.pathname + location.search); } }
 async function get() {
   if (sample) return { home: null, site: example() };
-  if (away) { const r = await (await fetch(url, { method: 'POST', body: JSON.stringify({ read: secret.key }) })).json(); if (!r.rows) throw Object.assign(Error(r.error ?? 'The receiver does not answer'), { door: r.error === 'wrong key' }); return { home: null, site: r.rows }; }
+  if (away) { const r = await (await fetch(url, { method: 'POST', body: JSON.stringify({ read: secret.key, country: true }) })).json(); if (!r.rows) throw Object.assign(Error(r.error ?? 'The receiver does not answer'), { door: r.error === 'wrong key' }); return { home: null, site: r.rows }; }
   const r = await fetch(url), d = await r.json(); if (!r.ok) throw Error(d.error ?? 'The server does not answer'); return d;
 }
 async function load() {
   if (away && !sample && !secret.key) { $('door').hidden = false; say(''); return; }
   $('body').classList.add('old'); try { [data, table] = await Promise.all([get(), loadTable().catch(() => ({}))]); $('door').hidden = true; if (!data[from]) from = data.site ? 'site' : 'home'; $('note').hidden = !sample && !data.error; $('note').textContent = sample ? `This is an example with random numbers, not real visitors.${url ? '' : ' Real visits are not collected on this site yet.'}` : data.error ?? ''; $('body').hidden = false; $('csv').hidden = false; $('web').hidden = !data.link; if (data.link) $('web').href = data.link; draw(); say(`Updated at ${new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`); }
-  catch (e) { if (e.door) { $('door').hidden = false; $('body').hidden = true; say('The key does not fit'); } else say(e instanceof TypeError ? 'No connection' : e.message); } $('body').classList.remove('old');
+  catch (e) { if (e.door) { $('door').hidden = false; $('body').hidden = true; say(''); secret.key = ''; refuse('This key does not fit. Copy all of it, 24 characters, and try again.'); } else { const t = e instanceof TypeError ? 'No connection to the statistics. Try again in a minute.' : e.message; say(t); if (!$('door').hidden) refuse(t); } } $('body').classList.remove('old');
 }
 const say = t => { $('say').textContent = t; };
-$('door').onsubmit = e => { e.preventDefault(); secret.key = $('key').value.trim(); load(); };
+const refuse = t => { $('doorSay').hidden = !t; $('doorSay').textContent = t; }, bare = t => (/KEY\s*=\s*["'\u201c\u00ab]([^"'\u201d\u00bb]+)/.exec(t)?.[1] ?? t).replace(/^[\s"'\u201c\u201d\u00ab\u00bb]+|[\s"'\u201c\u201d\u00ab\u00bb,;]+$/g, '');        // also with the quotes or the whole line of the script
+$('door').onsubmit = async e => { e.preventDefault(); const k = bare($('key').value), b = $('show'); if (!k) return refuse('Paste the key into the field first.'); secret.key = k; refuse(''); b.disabled = true; b.textContent = 'Checking\u2026'; await load(); b.disabled = false; b.textContent = 'Show'; };
 
 // counting --------------------------------------------------------------------------------------------------------------------
 function count() {
-  const now = Date.now(), all = (data[from] ?? []).filter(r => r[1].startsWith('test0') === Q.has('test')), first = all.reduce((m, r) => Math.min(m, r[0]), now), t0 = { day: start(now), week: dayOf(now, -6), month: dayOf(now, -29), all: start(first) }[when], rows = all.filter(r => r[0] >= t0), C = { t0, now, visits: new Set(), dev: {}, spent: 0, n: 0, s: 0, modes: [0, 0, 0], who: new Set(), f: new Map(flats.map(f => [f.id, { ...f, n: 0, s: 0, m: [0, 0, 0], who: new Set() }])) };
+  const now = Date.now(), all = (data[from] ?? []).filter(r => r[1].startsWith('test0') === Q.has('test')), first = all.reduce((m, r) => Math.min(m, r[0]), now), t0 = { day: start(now), week: dayOf(now, -6), month: dayOf(now, -29), all: start(first) }[when], rows = all.filter(r => r[0] >= t0), C = { t0, now, ever: all.length, visits: new Set(), dev: {}, spent: 0, n: 0, s: 0, modes: [0, 0, 0], who: new Set(), f: new Map(flats.map(f => [f.id, { ...f, n: 0, s: 0, m: [0, 0, 0], who: new Set() }])) }, V = new Map();
   const long = Math.round((start(now) - t0) / DAY) + 1, week = when === 'all' && long > 62, bins = when === 'day' ? Array.from({ length: 24 }, (_, h) => { const d = new Date(t0); d.setHours(h); return +d; }) : Array.from({ length: week ? Math.ceil(long / 7) : long }, (_, i) => dayOf(t0, i * (week ? 7 : 1))); C.kind = when === 'day' ? 'hour' : week ? 'week' : 'day'; C.bins = bins.map(t => ({ t, who: new Set(), n: 0 }));
-  for (const [t, v, d, id, n, s, ...m] of rows) {
+  for (const [t, v, d, id, n, s, m0, m1, m2, land] of rows) {
+    const m = [m0, m1, m2]; if (!V.has(v)) V.set(v, { land: '', n: 0, s: 0 }); const w = V.get(v); w.land ||= land ?? ''; if (id) { w.n += n; w.s += s; }
     let i = bins.length - 1; while (i > 0 && bins[i] > t) i--; const b = C.bins[i]; if (!C.visits.has(v)) { C.visits.add(v); C.dev[d] = (C.dev[d] ?? 0) + 1; b.who.add(v); }
     if (!id) { C.spent += s; continue; } const f = C.f.get(id); if (!f) continue; f.n += n; f.s += s; f.who.add(v); C.who.add(v); C.n += n; C.s += s; b.n += n; m.forEach((x, j) => { f.m[j] += x; C.modes[j] += x; });
   }
+  const L = new Map(); for (const { land, n, s } of V.values()) { if (!L.has(land)) L.set(land, { land, visits: 0, n: 0, s: 0 }); const x = L.get(land); x.visits++; x.n += n; x.s += s; } C.lands = [...L.values()].sort((a, b) => !a.land - !b.land || b.visits - a.visits || b.n - a.n || b.s - a.s);        // the unknown ones last
   C.list = [...C.f.values()].filter(f => f.n || f.s); return C;
 }
 
@@ -105,7 +109,7 @@ function count() {
 const set = (box, list, now, go) => box.replaceChildren(...list.map(([k, t]) => { const b = el('button', { textContent: t, onclick: () => { go(k); draw(); } }); b.setAttribute('aria-pressed', k === now); return b; }));
 function draw() {
   set($('when'), PERIODS, when, k => { when = k; open = false; }); set($('what'), WHAT, what, k => { what = k; by = ['main', -1]; }); $('from').hidden = !(data.site && data.home); set($('from'), [['site', 'Public site'], ['home', 'Home network']], from, k => { from = k; });
-  const C = count(); $('full').hidden = !C.visits.size; $('empty').hidden = C.visits.size > 0; $('empty').lastElementChild.textContent = from === 'home' ? 'Here are the visits from this computer and the home network.' : 'Choose a longer period or come back later.'; if (C.visits.size) { tiles(C); board(C); share(C); days(C); list(C); }
+  const C = count(); $('full').hidden = !C.visits.size; $('empty').hidden = C.visits.size > 0; $('empty').children[0].textContent = C.ever ? 'No visits in this period' : 'No visits yet'; $('empty').children[1].textContent = C.ever ? 'Choose a longer period.' : from === 'home' ? 'Visits from this computer and the home network will appear here.' : 'The statistics work. The first visitor who opens the 3D city will appear here within a minute.'; if (C.visits.size) { tiles(C); board(C); share(C); days(C); lands(C); list(C); }
 }
 function tiles(C) {
   const dev = DEV.filter(([k]) => C.dev[k]).map(([k, t]) => `${C.dev[k]} ${C.dev[k] === 1 ? t.slice(0, -1) : t}`).join(', '), part = C.who.size / C.visits.size;
@@ -128,6 +132,13 @@ function days(C) {
   $('cols').replaceChildren(...C.bins.map((b, i) => { const c = el('button', { ariaLabel: `${name(b.t)}: ${many(b.who.size, 'visit')}, ${many(b.n, 'apartment view')}` }), k = ink('--mark'); k.style.height = `${b.who.size / top * 100}%`; c.append(k); if ((C.bins.length - 1 - i) % every === 0) c.append(el('span', { textContent: name(b.t) })); hover(c, () => [[C.kind === 'hour' ? name(b.t) : f(b.t, { weekday: 'short', day: 'numeric', month: 'long' }), ''], ['Visits', b.who.size], ['Apartment views', b.n]]); return c; }));
   $('dayRows').replaceChildren(...C.bins.filter(b => b.who.size || b.n).reverse().map(b => el('tr', {}, el('td', { textContent: name(b.t) }), el('td', { className: 'n', textContent: b.who.size }), el('td', { className: 'n', textContent: b.n }))));
 }
+const LANDS = 8, nameOf = (() => { let N; try { N = new Intl.DisplayNames(['en'], { type: 'region' }); } catch { /* the letters will do */ } return c => { try { return N?.of(c) ?? c; } catch { return c; } }; })();
+function lands(C) {
+  const known = C.lands.filter(x => x.land), sum = C.visits.size, max = Math.max(...C.lands.map(x => x.visits), 1), some = allLands || C.lands.length <= LANDS + 1 ? C.lands : [...known.slice(0, LANDS), ...C.lands.filter(x => !x.land)], pct = x => { const p = x.visits / sum * 100; return p && p < 1 ? '<1%' : `${Math.round(p)}%`; };
+  $('landSay').textContent = known.length ? 'By the time zone set on the visitor\u2019s device, so it is approximate' : 'No visits with a country in this period. Countries are recorded for new visits only.'; $('landBox').hidden = !known.length; $('moreLands').hidden = !known.length || C.lands.length <= LANDS + 1; $('moreLands').textContent = allLands ? `Show the first ${LANDS}` : `Show all ${known.length}`;
+  $('lands').replaceChildren(...some.map(x => { const name = x.land ? nameOf(x.land) : 'Not known', bar = ink(x.land ? '--mark' : '--base'), n = (t, c = '') => el('td', { className: 'n ' + c, textContent: t }); bar.style.width = `${x.visits / max * 100}%`; hover(bar, () => [[name, ''], ['Visits', x.visits], ['Share', pct(x)], ['Apartment views', x.n], ['Time on apartments', time(x.s)]]); return el('tr', { className: x.land ? '' : 'none' }, el('td', { textContent: name }), el('td', { className: 'bar' }, bar), n(x.visits.toLocaleString('en')), n(pct(x)), n(x.n.toLocaleString('en')), n(time(x.s), 'wide')); }));
+}
+$('moreLands').onclick = () => { allLands = !allLands; draw(); };
 const COLS = [['Apartment', f => f.t * 1e5 + f.no, '', 'no'], ['Side', f => f.side, 'wide', 'side'], ['Status', f => Object.keys(STATUS).indexOf(table[f.id]?.[0]), 'wide', 'status'], ['', f => f[what], '', 'main'], ['Views', f => f.n, 'n', 'n'], ['Time in all', f => f.s, 'n', 's'], ['Average', f => f.n ? f.s / f.n : 0, 'n', 'avg'], ['Visits', f => f.who.size, 'n wide', 'who']];
 const order = (a, b) => { const v = COLS.find(c => c[3] === by[0])[1], x = v(a), y = v(b); return (x < y ? -1 : x > y ? 1 : 0) * by[1] || b.n - a.n || b.s - a.s || a.t - b.t || a.no - b.no; };
 function list(C) {
@@ -150,8 +161,8 @@ $('csv').onclick = () => {
 };
 // ?sample: how it will look; random, and the page says so
 function example() {
-  let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647, now = Date.now(), out = [], love = flats.map(f => ({ f, k: Math.exp(2.4 * rnd()) * (1 + f.f / 16) * (f.q < 2 ? 1.5 : 1) })), sum = love.reduce((a, x) => a + x.k, 0), pick = () => { let r = rnd() * sum; for (const x of love) if ((r -= x.k) <= 0) return x.f; return flats[0]; };
-  for (let d = 0; d < 45; d++) for (let i = 0, n = Math.round((3 + 16 * (1 - d / 45)) * (.5 + rnd())); i < n; i++) { const t = dayOf(now, -d) + (9 + 13 * rnd()) * 36e5, v = `x${d}y${i}`.padEnd(8, 'a'), dev = rnd() < .62 ? 'phone' : rnd() < .7 ? 'computer' : 'tablet'; if (t > now) continue; out.push([t, v, dev, '', 1, 20 + 160 * rnd(), 0, 0, 0]); if (rnd() < .3) continue; for (let k = 0; k < 1 + 5 * rnd() ** 2; k++) { const s = 6 + 90 * rnd() ** 2.5, a = .5 + .4 * rnd(), b = (1 - a) * rnd(); out.push([t + 1000, v, dev, pick().id, 1, s, s * a, s * b, s * (1 - a - b)]); } } return out;
+  let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647, now = Date.now(), out = [], love = flats.map(f => ({ f, k: Math.exp(2.4 * rnd()) * (1 + f.f / 16) * (f.q < 2 ? 1.5 : 1) })), sum = love.reduce((a, x) => a + x.k, 0), from = [['IN', 58], ['AE', 11], ['US', 8], ['GB', 7], ['SG', 4], ['DE', 3], ['PT', 2], ['CA', 2], ['AU', 2], ['QA', 1], ['BD', 1], ['', 1]].flatMap(([c, n]) => Array(n).fill(c)), pick = () => { let r = rnd() * sum; for (const x of love) if ((r -= x.k) <= 0) return x.f; return flats[0]; };
+  for (let d = 0; d < 45; d++) for (let i = 0, n = Math.round((3 + 16 * (1 - d / 45)) * (.5 + rnd())); i < n; i++) { const t = dayOf(now, -d) + (9 + 13 * rnd()) * 36e5, v = `x${d}y${i}`.padEnd(8, 'a'), dev = rnd() < .62 ? 'phone' : rnd() < .7 ? 'computer' : 'tablet', land = from[Math.floor(rnd() * from.length)]; if (t > now) continue; out.push([t, v, dev, '', 1, 20 + 160 * rnd(), 0, 0, 0, land]); if (rnd() < .3) continue; for (let k = 0; k < 1 + 5 * rnd() ** 2; k++) { const s = 6 + 90 * rnd() ** 2.5, a = .5 + .4 * rnd(), b = (1 - a) * rnd(); out.push([t + 1000, v, dev, pick().id, 1, s, s * a, s * b, s * (1 - a - b), land]); } } return out;
 }
 if (!away && ['localhost', '127.0.0.1'].includes(location.hostname)) $('crm').hidden = false;
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (!$('body').hidden) draw(); });
