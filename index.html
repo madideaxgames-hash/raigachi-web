@@ -18,13 +18,30 @@
   #tag[hidden] { display: none; } #tag div { flex: 1; min-width: 0; } #tag b { display: block; font-size: 19px; font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums; } #tag span { display: block; font-size: 13px; white-space: nowrap; opacity: .8; }
   #tag.hint { justify-content: center; padding: 0 20px; text-align: center; pointer-events: none; } #tag.hint button { display: none; } #tag.hint b { font-size: 16px; }
   button:disabled { opacity: .35; cursor: default; }
+  /* the card of a flat: at the right, on an upright screen from below */
+  #card { position: fixed; right: 20px; top: 20px; width: 364px; max-height: calc(100% - 40px); display: flex; flex-direction: column; opacity: 0; --free: #55d98d; --held: #ffc65c; --gone: #a9adb5; }
+  #card header { display: flex; align-items: center; padding: 12px 8px 8px 20px; } #card header div { flex: 1; min-width: 0; } #cName { display: block; font-size: 20px; font-weight: 600; line-height: 1.25; } #cWhere { font-size: 13px; color: rgba(255,255,255,.78); } #card header button { min-width: 40px; }
+  #cMode { display: flex; margin: 0 16px 4px; padding: 3px; border-radius: 20px; background: rgba(255,255,255,.12); } #cMode button { flex: 1; height: 36px; min-width: 0; border-radius: 18px; font-size: 14px; } #cMode button[aria-pressed=true] { background: rgba(255,255,255,.92); color: #1b1a19; font-weight: 600; }
+  #cBody { overflow-y: auto; overscroll-behavior: contain; padding: 0 16px 6px; scrollbar-width: none; } #cBody::-webkit-scrollbar { display: none; } #cBody { --up: 0px; --low: 0px; mask-image: linear-gradient(#0000, #000 var(--up), #000 calc(100% - var(--low)), #0000); } #cBody.moved { --up: 20px; } #cBody.more { --low: 34px; }
+  #cPlan { aspect-ratio: 14.2 / 11.7; margin: 6px 0 2px; } #cPlan svg { width: 100%; height: 100%; display: block; filter: none; fill: none; }
+  .deck { fill: #86684e; } .rail { stroke: rgba(255,255,255,.75); stroke-width: .07; } .batten { stroke: #d9914f; stroke-width: .11; } .room circle { fill: #1c1a19; stroke: #fff; stroke-width: .05; } .room text, .north text { fill: #fff; font-size: .52px; font-weight: 600; text-anchor: middle; dominant-baseline: central; } .north path { fill: #fff; }
+  .quarter { fill: rgba(255,255,255,.07); stroke: rgba(255,255,255,.7); stroke-width: .045; cursor: pointer; pointer-events: all; } .quarter[aria-pressed=true] { fill: #ff9a45; } .quarter:focus-visible { outline: none; stroke: #fff; stroke-width: .12; } @media (hover: hover) { .quarter:not([aria-pressed=true]):hover { fill: rgba(255,255,255,.28); } }
+  #cFacts { display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; margin: 8px 0 10px; font-size: 12px; color: rgba(255,255,255,.78); } #cFacts b { display: block; font-size: 17px; font-weight: 600; color: #fff; font-variant-numeric: tabular-nums; }
+  #cRooms { list-style: none; counter-reset: n; margin: 0; padding: 0; font-size: 14px; } #cRooms li { counter-increment: n; display: flex; padding: 3px 0; } #cRooms li::before { content: counter(n); width: 22px; color: rgba(255,255,255,.7); } #cRooms span { margin-left: auto; font-variant-numeric: tabular-nums; } #cText { margin: 10px 0 8px; font-size: 14px; color: rgba(255,255,255,.88); text-wrap: pretty; }
+  #card footer { display: flex; align-items: center; gap: 8px; padding: 6px 10px 10px 20px; } #card footer div { flex: 1; min-width: 0; line-height: 1.3; } #cState { display: block; font-size: 15px; font-weight: 600; } #cPrice { font-size: 13px; color: rgba(255,255,255,.8); } #cLink { padding: 0 16px; background: rgba(255,255,255,.14); font-size: 14px; }
+  [data-state]::before, .flat i { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 7px; background: transparent; } [data-state=available]::before, [data-state=available] i { background: #55d98d; } [data-state=reserved]::before, [data-state=reserved] i { background: #ffc65c; } [data-state=sold]::before, [data-state=sold] i { background: #a9adb5; } .flat[data-state]::before { display: none; }
+  .flat { position: fixed; left: 0; top: 0; display: flex; align-items: center; height: 34px; min-width: 0; padding: 0 13px 0 11px; border-radius: 17px; background: rgba(24,21,19,.72); font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; opacity: 0; transition: opacity .25s, background .2s; } .flat.on { opacity: 1; } .flat[aria-pressed=true] { background: #fff; color: #1b1a19; } .flat::after { content: ""; position: absolute; inset: -6px; }
+  @media (hover: hover) { .flat:hover { background: rgba(60,52,46,.9); } .flat[aria-pressed=true]:hover, #cMode button[aria-pressed=true]:hover { background: #fff; } #cLink:hover { background: rgba(255,255,255,.24); } }
+  @media (orientation: portrait) { #card { left: 12px; right: 12px; margin: 0 auto; top: auto; bottom: calc(12px + env(safe-area-inset-bottom)); width: auto; max-width: 700px; max-height: 61%; } .card #bar { pointer-events: none; }
+    @media (max-width: 599px) { #cBody { display: flex; flex-direction: column; } #cBody > * { flex: none; } #cFacts { order: -1; margin-bottom: 4px; } }
+    @media (min-width: 600px) { #cBody { display: grid; grid-template-columns: 1.15fr 1fr; gap: 0 20px; } #cPlan { grid-row: 1 / 5; align-self: center; } } }
   button { font: inherit; color: inherit; background: none; border: 0; border-radius: 22px; height: 44px; min-width: 44px; padding: 0; display: grid; place-items: center; flex: none; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: background .2s; }
   @media (hover: hover) { button:hover { background: rgba(255,255,255,.13); } }
   @media (max-width: 385px) { #tag { padding: 0 4px 0 18px; gap: 0; } #tag button { min-width: 38px; } }
   button:active { background: rgba(255,255,255,.2); }
   button:focus-visible, input:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; border-radius: 22px; }
   svg { width: 18px; height: 18px; fill: currentColor; filter: brightness(1.7) drop-shadow(0 1px 2px rgba(0,0,0,.35)); }      /* brightness: the dark mode of Samsung's browser greys white icons */
-  #tag svg, #rain svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; } #rain[aria-pressed=true] svg { fill: currentColor; }
+  #tag svg, #card button svg, #rain svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; } #rain[aria-pressed=true] svg { fill: currentColor; }
   #clock { font-variant-numeric: tabular-nums; font-size: 17px; font-weight: 600; padding: 0 10px; text-shadow: 0 1px 3px rgba(0,0,0,.4); }
   #time { flex: 1; min-width: 60px; appearance: none; height: 44px; background: none; cursor: pointer; margin: 0 6px; }
   #time::-webkit-slider-runnable-track { height: 4px; } #time::-moz-range-track { height: 4px; background: none; }      /* the line is in the glass */
@@ -36,7 +53,7 @@
   #load i { display: block; height: 100%; width: 0; background: #fff; }
   #stat { position: fixed; left: 14px; top: 12px; font-size: 13px; color: var(--dim); font-variant-numeric: tabular-nums; pointer-events: none; }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
-  #credits { position: fixed; right: 12px; top: calc(10px + env(safe-area-inset-top)); font-size: 11px; color: rgba(255,255,255,.62); text-shadow: 0 0 3px rgba(0,0,0,.6); }
+  #credits { position: fixed; left: 14px; top: calc(10px + env(safe-area-inset-top)); font-size: 11px; color: rgba(255,255,255,.62); text-shadow: 0 0 3px rgba(0,0,0,.6); }
   #credits a { color: inherit; text-decoration: none; } #credits a:hover { text-decoration: underline; }
 </style>
 <script type="importmap">{"imports": {"three": "./vendor/three.module.js"}}</script>
@@ -51,6 +68,18 @@
   <button id="up" aria-label="Floor above"><svg viewBox="0 0 18 18"><path d="M4 11.500l5-5 5 5"/></svg></button>
   <button id="shut" aria-label="Close"><svg viewBox="0 0 18 18"><path d="M4.500 4.500l9 9M13.500 4.500l-9 9"/></svg></button>
 </div>
+<div id="flats"></div>
+<section id="card" aria-label="Apartment" inert>
+  <header>
+    <div><b id="cName"></b><span id="cWhere"></span></div>
+    <button id="cDn" aria-label="The same apartment a floor below"><svg viewBox="0 0 18 18"><path d="M4 6.500l5 5 5-5"/></svg></button>
+    <button id="cUp" aria-label="The same apartment a floor above"><svg viewBox="0 0 18 18"><path d="M4 11.500l5-5 5 5"/></svg></button>
+    <button id="cShut" aria-label="Close"><svg viewBox="0 0 18 18"><path d="M4.500 4.500l9 9M13.500 4.500l-9 9"/></svg></button>
+  </header>
+  <div id="cMode" role="group" aria-label="What to show"><button data-m="inside">Inside</button><button data-m="tower">On the tower</button><button data-m="view">View</button></div>
+  <div id="cBody"><div id="cPlan"></div><div id="cFacts"></div><ol id="cRooms"></ol><p id="cText"></p></div>
+  <footer><div><b id="cState"></b><span id="cPrice"></span></div><button id="cLink">Copy link</button></footer>
+</section>
 <div id="bar">
   <button id="play" aria-label="Play time"><svg viewBox="0 0 18 18"><path id="ico" d="M4 2l12 7-12 7z"/></svg></button>
   <input id="time" type="range" min="0" max="24" step="0.02" value="16.4" aria-label="Time of day">
