@@ -1,21 +1,24 @@
 // Raigachi in the browser: a small city engine over three.js (WebGL 2). Data: tools/web_pack.py.
 import * as T from '../vendor/three.module.js';
 import { OrbitControls } from '../vendor/OrbitControls.js';
-import { loadCity } from './data.js?v=1bc64950';
-import { makeMaterials } from './materials.js?v=1bc64950';
-import { Pipeline } from './pipeline.js?v=1bc64950';
-import { Traffic } from './traffic.js?v=1bc64950';
-import { setTime } from './light.js?v=1bc64950';
-import { People } from './people.js?v=1bc64950';
-import { bakeSky } from './skylight.js?v=1bc64950';
-import { isLite, bakeNoise, parts, breath } from './lite.js?v=1bc64950';
-import { PAINTS, coat, loadRing, buildRing, ORBIT } from './ring.js?v=1bc64950';
-import { dressRoofs, pieceRoofs } from './roofs.js?v=1bc64950';
-import { clearSite, buildTowers, AREA } from './towers.js?v=1bc64950';
-import { Around } from './around.js?v=1bc64950';
-import { SHRUBS, shrubGeo } from './shrub.js?v=1bc64950';
-import { makeCard } from './card.js?v=1bc64950';
-import { countStats } from './stats.js?v=1bc64950';
+import { loadCity } from './data.js?v=17f33670';
+import { makeMaterials } from './materials.js?v=17f33670';
+import { Pipeline } from './pipeline.js?v=17f33670';
+import { Traffic } from './traffic.js?v=17f33670';
+import { setTime } from './light.js?v=17f33670';
+import { People } from './people.js?v=17f33670';
+import { bakeSky } from './skylight.js?v=17f33670';
+import { isLite, bakeNoise, parts, breath } from './lite.js?v=17f33670';
+import { PAINTS, coat, loadRing, buildRing, ORBIT, SWAPS } from './ring.js?v=17f33670';
+import { dressRoofs, pieceRoofs } from './roofs.js?v=17f33670';
+import { clearSite, buildTowers, AREA } from './towers.js?v=17f33670';
+import { Around } from './around.js?v=17f33670';
+import { SHRUBS, shrubGeo } from './shrub.js?v=17f33670';
+import { makeCard } from './card.js?v=17f33670';
+import { countStats } from './stats.js?v=17f33670';
+import { PALMS } from './palm.js?v=17f33670';
+import { firGeo, FIR } from './fir.js?v=17f33670';
+import { Season, NAMES, makeAir } from './season.js?v=17f33670';
 
 const $ = id => document.getElementById(id), Q = new URLSearchParams(location.search), v = x => ({ value: x }), V3 = (...a) => new T.Vector3(...a);
 const canvas = $('c'), renderer = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false, depth: false });
@@ -29,7 +32,7 @@ const u = {
   uTime: v(0), uNight: v(0), uLampOn: v(0), uOrigin: v(V3(M.origin_m[0], M.origin_m[1], 0)), uSunDir: v(V3(0, 1, 0)), uSunCol: v(V3()), uZenith: v(V3()), uHorizon: v(V3()), uBounce: v(V3()), uAway: v(V3()), uSunAt: v(V3(0, 1, 0)), uClouds: v(0), uVoid: v(V3()), uGlow: v(V3()),
   uTile: v(new T.Vector4(nw[0], nw[1], W, H)), uTileAxis: v(new T.Vector4(E[0], E[1], S[0], S[1])), uShadow: v(null), uShadowDyn: v(null), uShadowMat: v(new T.Matrix4()), uShadowPx: v(new T.Vector2()),
   uMask: v(city.tex.mask), uLampGrid: v(null), uLampData: v(null), uGrid: v(V3()), uFog: v(.0005), uHaze: v(2400), uWinGlow: v(1.9), uLit: v(.42), uWind: v(1), uMoonDir: v(V3(-.52, .60, .48).normalize()), uDisc: v(1), uInvVP: v(new T.Matrix4()),
-  uSkyA: v(null), uSkyB: v(null), uAmb: v(V3(1.42, 1.05, .65)), uRefl: v(null), uReflMat: v(null), uReflOn: v(1), uRain: v(0), uWet: v(0), uCarOn: v(0), uNoise: v(null), uFbm: v(null), uShadowFar: v(null), uFarMat: v(new T.Matrix4()), uPool: v(null), uRing: v(0), uLampTop: v(100), uSiteAx: v(new T.Vector4(1, 0, 0, 1)), uSiteR: v([new T.Vector4(0, 1e5, 0, 0), new T.Vector4(0, 1e5, 0, 0)]),
+  uSkyA: v(null), uSkyB: v(null), uAmb: v(V3(1.42, 1.05, .65)), uRefl: v(null), uReflMat: v(null), uReflOn: v(1), uRain: v(0), uWet: v(0), uSnow: v(0), uFall: v(0), uBare: v(0), uPile: v(0), uCarOn: v(0), uNoise: v(null), uFbm: v(null), uShadowFar: v(null), uFarMat: v(new T.Matrix4()), uPool: v(null), uRing: v(0), uLampTop: v(100), uSiteAx: v(new T.Vector4(1, 0, 0, 1)), uSiteR: v([new T.Vector4(0, 1e5, 0, 0), new T.Vector4(0, 1e5, 0, 0)]),
 };
 const town = await ringData; if (town) { u.uRing.value = town.meta.r; Object.assign(M, { lanes: town.meta.lanes, junctions: town.meta.junctions }); }
 const pipe = new Pipeline(renderer, u, lite), mat = makeMaterials(u, lite), look = {}; if (lite) bakeNoise(renderer, u);
@@ -37,7 +40,7 @@ u.uRefl.value = pipe.refl.texture; u.uReflMat.value = pipe.reflMat;
 const edge = (x, z) => { const a = (x - nw[0]) * E[0] + (z - nw[1]) * E[1], b = (x - nw[0]) * S[0] + (z - nw[1]) * S[1]; return Math.min(a, W - a, b, H - b); };
 const main = new T.Scene(), refl = new T.Scene(), shSt = new T.Scene(), shDy = new T.Scene(), shFar = new T.Scene(), around = Q.get('towers') === '0' ? null : new Around(renderer, lite), under = around?.ground;       // under: the ground for the mirror of the towers' glass
 for (const s of [main, refl, shSt, shDy, shFar]) s.matrixWorldAutoUpdate = false;
-const add = (g, m, scenes, order = 0) => { for (const s of [scenes].flat()) { if (!s) continue; const o = new T.Mesh(g, m); o.frustumCulled = false; o.renderOrder = order; o.matrixAutoUpdate = false; s.add(o); } return g; };
+const add = (g, m, scenes, order = 0) => { for (const s of [scenes].flat()) { if (!s) continue; const o = new T.Mesh(g, m); o.frustumCulled = false; o.renderOrder = order; o.matrixAutoUpdate = false; s.add(o); (g.userData.objs ??= []).push(o); } return g; };
 
 // instances: one interleaved buffer; attributes by [name, size, offset]
 function inst(geo, data, stride, attrs, dynamic) {
@@ -94,7 +97,7 @@ if (!ring) { const D = 7.2, c = [[0, 0], [W, 0], [W, H], [0, H]].map(([a, b]) =>
 add(city.geo('water', { position: 'p' }), mat.water({}), [main, under]);
 
 // trees --------------------------------------------------------------------------------------------------------------
-const treeU = { uTex: v(city.tex.trees) }, treeM = mat.tree(treeU), treeD = mat.depth.tree(treeU), TA = [['iA', 4, 0], ['iB', 4, 4]], GM = { position: 'p', aN: 'n', uv: 'u', aA: 'a' };
+const treeU = { uTex: v(city.tex.trees), uGrow: v(1) }, treeM = mat.tree(treeU), treeD = mat.depth.tree(treeU), growU = [1, 0, 0].map(x => v(x)), growM = growU.map(uGrow => [mat.tree({ ...treeU, uGrow }), mat.depth.tree({ ...treeU, uGrow })]), TA = [['iA', 4, 0], ['iB', 4, 4]], GM = { position: 'p', aN: 'n', uv: 'u', aA: 'a' };
 // low growth where the satellite picture is green and nothing else stands; the pond is green on it too, so its water and banks are left out by their shape
 const pond = ['water', 'bank'].flatMap(k => { const g = city.geo(k, { position: 'p' }), P = g.attributes.position, I = g.index?.array ?? Array.from({ length: P.count }, (_, i) => i), o = []; for (let i = 0; i < I.length; i += 3) o.push([0, 1, 2].flatMap(j => [P.getX(I[i + j]), P.getZ(I[i + j])])); return o; });
 const wet = (x, z) => pond.some(([a, b, c, d, e, f]) => { const p = (c - a) * (z - b) - (d - b) * (x - a), q = (e - c) * (z - d) - (f - d) * (x - c), r = (a - e) * (z - f) - (b - f) * (x - e); return p >= 0 && q >= 0 && r >= 0 || p <= 0 && q <= 0 && r <= 0; }), nearPond = (x, z, m) => wet(x, z) || [0, 1, 2, 3, 4, 5, 6, 7].some(i => wet(x + Math.cos(i * .785) * m, z + Math.sin(i * .785) * m));
@@ -105,11 +108,21 @@ const bushes = {}; { const px = city.maskPx, gp = city.groundPx; let left = 520;
 if (site) for (const k in bushes) { const q = bushes[k], o = []; for (let i = 0; i < q.length; i += 8) if (!site.off(q[i], q[i + 2])) o.push(...q.slice(i, i + 8)); bushes[k] = o; }
 if (site) for (const k in site.shrubs) (bushes[k] ??= []).push(...site.shrubs[k]);
 await breath(renderer);
-const trees = M.trees.map(t => { const a0 = city.arr(`t.${t.name}.inst`), d0 = site ? site.trees(t.name, a0) : a0, d = new Float32Array([...d0, ...(ring?.near[t.name] ?? [])]), geo = (lite ? [0, 1, 2, 3] : [0, 1, 2]).map(l => city.geo(`t.${t.name}.${l}`, GM)), n = d.length / 8;
-  let mir = null; if (lite) { add(inst(geo[2], d0, 8, TA), treeD, shSt); mir = add(inst(geo[3], d.slice(), 8, TA, true), treeM, refl); }
-  else { add(inst(geo[1], d, 8, TA), treeD, shSt); add(inst(geo[2], d, 8, TA), treeM, refl); }
-  const g = geo.map(q => add(inst(q, new Float32Array(d.length), 8, TA, true), treeM, main, lite ? 2 : 0)); return { name: t.name, d, n, g, mir, lod: new Int8Array(n).fill(-2), h: t.height, r: Math.max(t.height, 6) }; });
-ring?.own(trees); let nearTree = lite ? [20, 100, ring ? 170 : 330, 230] : [60, 420, 1e9];
+// geo: the levels, d0: the trees of the piece, d: with those just outside; season: a set that is there only in that season
+function plant(name, height, geo, d0, d, season = -1) {
+  const [m, dm] = season < 0 ? [treeM, treeD] : growM[season], n = d.length / 8, all = [], put = (...a) => { const g = add(...a); all.push(g); return g; };
+  let mir = null; if (lite) { put(inst(geo[2], d0, 8, TA), dm, shSt); mir = put(inst(geo[3], d.slice(), 8, TA, true), m, refl); }
+  else { put(inst(geo[1], d, 8, TA), dm, shSt); put(inst(geo[2], d, 8, TA), m, refl); }
+  const g = geo.map(q => put(inst(q, new Float32Array(d.length), 8, TA, true), m, main, lite ? 2 : 0)); return { name, d, n, g, geo, mir, all, on: true, season, lod: new Int8Array(n).fill(-2), h: height, r: Math.max(height, 6) }; }
+const trees = M.trees.map(t => { const a0 = city.arr(`t.${t.name}.inst`), d0 = site ? site.trees(t.name, a0) : a0, d = new Float32Array([...d0, ...(ring?.near[t.name] ?? [])]); return plant(t.name, t.height, (lite ? [0, 1, 2, 3] : [0, 1, 2]).map(l => city.geo(`t.${t.name}.${l}`, GM)), d0, d, PALMS[t.name] ? 0 : -1); });
+ring?.own(trees);
+// in autumn and in winter other trees stand in the places of the palms; near a wall they are narrower
+{ const px = city.maskPx, wall = (x, z) => { const a = ((x - nw[0]) * E[0] + (z - nw[1]) * E[1]) / W, b = ((x - nw[0]) * S[0] + (z - nw[1]) * S[1]) / H; return a > 0 && b > 0 && a < 1 && b < 1 && px.data[((b * px.height | 0) * px.width + (a * px.width | 0)) * 4] > 110; }, room = (x, z) => { for (let r = .5; r < 3.4; r += .4) for (let k = 0; k < 12; k++) if (wall(x + Math.cos(k * .5236) * r, z + Math.sin(k * .5236) * r)) return r; return 3.4; };
+  const firs = (lite ? [0, 1, 2, 3] : [0, 1, 2]).map(firGeo);
+  for (const t of trees.filter(t => t.season === 0)) { const [name, ax, ay, fx, fy] = SWAPS[t.name], o = trees.find(q => q.name === name), k0 = t.all[0].instanceCount * (lite ? 8 : 0) || t.n * 8, c = M.trees.find(q => q.name === name).crown[3], free = Array.from({ length: t.n }, (_, i) => room(t.d[i * 8], t.d[i * 8 + 2]));
+    [[1, name, o.geo, o.h, ax, ay, c], [2, 'fir', firs, FIR.height, fx, fy, 2.35]].forEach(([s, , geo, h, sx, sy, r]) => { const d = t.d.slice(); for (let i = 0; i < t.n; i++) { const j = i * 8, f = Math.min((free[i] + .7) / (r * sx * d[j + 4]), 1), v = .86 + .28 * rand(d[j], d[j + 2]); d[j + 4] *= sx * Math.max(f, .62) * (.94 + .12 * rand(d[j + 2], 3.1)); d[j + 5] *= sy * v * (.72 + .28 * f); d[j + 7] = 0; }
+      const p = plant(t.name, h, geo, d.subarray(0, k0), d, s); p.src = t.d; p.on = false; for (const g of p.all) g.userData.objs.forEach(o => { o.visible = false; }); trees.push(p); }); } }
+let nearTree = lite ? [20, 100, ring ? 170 : 330, 230] : [60, 420, 1e9];
 // Which level every plant is drawn with. When the level of a plant in view changes, for a moment both are drawn: the leaves of the new one come one by one
 // and then the old ones go (gone() of the shader); so the crown is never bald and nothing jumps. old: the level that goes, at: when it began (1/32 s)
 const SWAP = 1.0;
@@ -120,13 +133,13 @@ function levels(t, pick, top) {
     ch = true; t.lod[i] = l; if (was >= 0 && l >= 0 && !jump) { t.old[i] = was; t.at[i] = T0; } else { t.old[i] = -1; t.at[i] = 0; } }
   if (!ch) return false; const n = t.g.map(() => 0); for (let i = 0; i < t.n; i++) { const l = t.lod[i], o = t.old[i]; if (l >= 0 && l <= top) pack(t, i, l, false, n); if (o >= 0 && o <= top) pack(t, i, o, true, n); }
   t.g.forEach((g, l) => upload(g, n[l])); return true; }
-let jump = false;         // true: no soft change (the first picture, a camera that was put elsewhere)
+let swapped = false, jump = false;         // true: no soft change (the first picture, a camera that was put elsewhere)
 const camWas = V3(1e9, 0, 0);
 function treeLod(cam) { jump = camWas.distanceTo(cam.position) > 25; camWas.copy(cam.position);
-  let any = false; const flat = lite && ring, k3 = flat ? nearTree[3] : 1e9;
-  for (const t of trees) any = levels(t, i => { const o = i * 8, r = t.r * t.d[o + 5]; sph.center.set(t.d[o], t.d[o + 1] + r * .5, t.d[o + 2]); sph.radius = r * .75 + 3; const k = Math.min(r / 9, 1.4), d = cam.position.distanceTo(sph.center) - sph.radius, m = d / k;
+  let any = swapped; swapped = false; const flat = lite && ring, k3 = flat ? nearTree[3] : 1e9;
+  for (const t of trees) any = t.on && levels(t, i => { const o = i * 8, r = t.r * t.d[o + 5]; sph.center.set(t.d[o], t.d[o + 1] + r * .5, t.d[o + 2]); sph.radius = r * .75 + 3; const k = Math.min(r / 9, 1.4), d = cam.position.distanceTo(sph.center) - sph.radius, m = d / k;
     if (!fr.intersectsSphere(sph)) return -1; const at = m < nearTree[0] ? 0 : m < nearTree[1] ? 1 : m < nearTree[2] ? 2 : m < k3 ? 3 : 4, w = t.lod[i]; if (w >= 0 && at !== w && Math.abs(at - w) === 1) { const edge = [...nearTree.slice(0, 3), k3][Math.min(at, w)]; if (Math.abs(m / edge - 1) < .04) return w; } return at; }, 3) || any;       // 4 % of slack: no flutter at the border
-  if (flat && any) { let n = 0; const a = ring.mine.userData.b.array; for (const t of trees) for (let i = 0; i < t.n; i++) if ((t.lod[i] === 4 || t.old[i] === 4) && n < 2048) a.set(ring.row(t, i * 8), n++ * 6); upload(ring.mine, n); }
+  if (flat && any) { let n = 0; const a = ring.mine.userData.b.array; for (const t of trees) if (t.on) for (let i = 0; i < t.n; i++) if ((t.lod[i] === 4 || t.old[i] === 4) && n < 2048) a.set(ring.row(t, i * 8), n++ * 6); upload(ring.mine, n); }
 }
 
 // low planting: three shapes by the distance, the simplest one in the mirrors
@@ -186,17 +199,18 @@ function moveAll(dt) {
     else { const a = cars[q.mi].userData.b.array, o = c[q.mi]++ * 8; a[o] = q.x; a[o + 1] = q.y ?? .01; a[o + 2] = q.z; a[o + 3] = q.yaw; a[o + 4] = q.paint[0]; a[o + 5] = q.paint[1]; a[o + 6] = q.paint[2]; a[o + 7] = q.fade * (q.brake > .5 ? -1 : 1); }
     if (b < 140 && hyp < 700 && !q.still) { const e = beams.userData.b.array, k = b++ * 8; e[k] = q.x; e[k + 1] = 0; e[k + 2] = q.z; e[k + 3] = q.yaw; e[k + 4] = M.cars[q.mi].x[1] - .2; e[k + 7] = q.fade * Math.min(Math.max(tr.rim(q.x + Math.cos(q.yaw) * 12, q.z - Math.sin(q.yaw) * 12) / 4, 0), 1); } }
   cars.forEach((g, i) => upload(g, c[i])); upload(beams, b); if (ring) upload(ring.cars, w);
-  folk.step(dt, cam, u.uRain.value);
+  folk.step(dt, cam, u.uRain.value * (1 - Math.min(season.light.snow * 2, 1)));
 }
 
 // rain: drops in the air and splashes near the camera -------------------------------------------------------------------
 const ru = { uBoxR: v(new T.Vector4(0, 0, 0, 30)), uPxl: v(.001) }, su = { uBoxR: v(new T.Vector4(0, 0, 0, 30)), uPxl: ru.uPxl }, card = () => { const g = new T.InstancedBufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.instanceCount = 0; return g; };
-const drops = add(card(), mat.rain(ru), main, 30), splash = add(card(), mat.splash(su), main, 25); let rainOn = Q.has('rain'), rainK = rainOn ? 1 : 0, wetK = rainK;
+const drops = add(card(), mat.rain(ru), main, 30), splash = add(card(), mat.splash(su), main, 25); let rainOn = Q.has('rain'), rainK = rainOn ? 1 : 0, wetK = rainK; const season = new Season(u, 0), air = makeAir({ mat, card, add, main, lite });
 function rainStep(dt) {
-  const a = rainK; rainK = Math.min(Math.max(rainK + (rainOn ? dt / 2.5 : -dt / 2.5), 0), 1); wetK = Math.min(Math.max(wetK + (rainOn ? dt / 5 : rainK > 0 ? 0 : -dt / 22), 0), 1); u.uRain.value = rainK * rainK * (3 - 2 * rainK); u.uWet.value = wetK * wetK * (3 - 2 * wetK); if (a !== rainK) applyTime(time);
-  drops.instanceCount = rainK > 0 ? Math.round((lite ? 7000 : 12000) * rainK) : 0; splash.instanceCount = 0; if (!rainK) return; const f = fwd, d = cam.position.distanceTo(ctl.target); cam.getWorldDirection(f); const S = Math.min(Math.max(d * .75, 26), 190);
+  const a = rainK; rainK = Math.min(Math.max(rainK + (rainOn ? dt / 2.5 : -dt / 2.5), 0), 1); wetK = Math.min(Math.max(wetK + (rainOn ? dt / 5 : rainK > 0 ? 0 : -dt / 22), 0), 1); u.uRain.value = rainK * rainK * (3 - 2 * rainK); const cold = season.light.snow, w = wetK * wetK * (3 - 2 * wetK), warm = Math.min(Math.max(1 - cold * 1.6, 0), 1); u.uWet.value = w * warm; u.uPile.value = w * cold; if (a !== rainK) applyTime(time);
+  const f = fwd, d = cam.position.distanceTo(ctl.target); cam.getWorldDirection(f); air(season, rainK * Math.min(Math.max(cold * 1.6 - .6, 0), 1), cam, f, d, 2 * Math.tan(cam.fov * Math.PI / 360) / pipe.size.y);      // in winter the button brings snow
+  drops.instanceCount = rainK > 0 ? Math.round((lite ? 7000 : 12000) * rainK * warm) : 0; splash.instanceCount = 0; if (!drops.instanceCount) return; const S = Math.min(Math.max(d * .75, 26), 190);
   ru.uBoxR.value.set(cam.position.x + f.x * S * .5, Math.max(cam.position.y + f.y * S * .5, S * .42), cam.position.z + f.z * S * .5, S); ru.uPxl.value = 2 * Math.tan(cam.fov * Math.PI / 360) / pipe.size.y;
-  if (cam.position.y < 30) { splash.instanceCount = 2600; const t = Math.min(f.y < -.05 ? cam.position.y / -f.y : 22, 22), l = Math.hypot(f.x, f.z) || 1, k = Math.min(t * l, 22); su.uBoxR.value.set(cam.position.x + f.x / l * k, 0, cam.position.z + f.z / l * k, 34); }
+  if (cam.position.y < 30 && warm > .9) { splash.instanceCount = 2600; const t = Math.min(f.y < -.05 ? cam.position.y / -f.y : 22, 22), l = Math.hypot(f.x, f.z) || 1, k = Math.min(t * l, 22); su.uBoxR.value.set(cam.position.x + f.x / l * k, 0, cam.position.z + f.z / l * k, 34); }
 }
 
 // sky, camera, time --------------------------------------------------------------------------------------------------
@@ -208,10 +222,17 @@ if (towers) { const [p, r, e] = whole(), h = 2.3629; ctl.target.copy(p); cam.pos
 const stopSpin = () => { ctl.autoRotate = false; }; canvas.addEventListener('pointerdown', stopSpin); canvas.addEventListener('wheel', stopSpin, { passive: true });
 if (matchMedia('(prefers-reduced-motion: reduce)').matches) stopSpin();
 const lastSun = V3(); let time = +(Q.get('t') ?? 16.4), play = false, sunKey = V3(), region = null; const clock = $('clock'), slider = $('time');
-function applyTime(t) { time = ((t % 24) + 24) % 24; setTime(time, u, look, u.uRain.value); const m = Math.round(time * 60) % 1440; clock.textContent = `${String(m / 60 | 0).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; if (document.activeElement !== slider || play) slider.value = time; }
+function applyTime(t) { time = ((t % 24) + 24) % 24; setTime(time, u, look, u.uRain.value, season.light); const m = Math.round(time * 60) % 1440; clock.textContent = `${String(m / 60 | 0).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; if (document.activeElement !== slider || play) slider.value = time; }
 slider.oninput = () => { applyTime(+slider.value); };
 let glide = null; clock.onclick = () => { const now = glide ? glide.a + glide.d : time, to = [11, 17.4, 20.5].find(t => t > now + .1) ?? 11; setPlay(false); let d = to - time; if (d > 12) d -= 24; if (d < -12) d += 24; glide = { a: time, d, k: 0 }; };      // day, sunset, night in turn
-const setPlay = p => { play = p; $('ico').setAttribute('d', p ? 'M4 2h4v14H4zM10 2h4v14h-4z' : 'M4 2l12 7-12 7z'); }; const rb = $('rain'), setRain = r => { rainOn = r; rb.setAttribute('aria-pressed', r); }; rb.onclick = () => setRain(!rainOn); setRain(rainOn); $('play').onclick = () => { glide = null; setPlay(!play); };
+const setPlay = p => { play = p; $('ico').setAttribute('d', p ? 'M4 2h4v14H4zM10 2h4v14h-4z' : 'M4 2l12 7-12 7z'); }; const rb = $('rain'), setRain = r => { rainOn = r; rb.setAttribute('aria-pressed', r); }; rb.onclick = () => setRain(!rainOn); setRain(rainOn);
+const ICON = ['M9 5.600a3.400 3.400 0 1 0 0 6.800a3.400 3.400 0 0 0 0-6.800zM9 1v1.800M9 15.200V17M1 9h1.800M15.200 9H17M3.340 3.340l1.300 1.300M13.360 13.360l1.300 1.300M3.340 14.660l1.300-1.300M13.360 4.640l1.300-1.300', 'M3 15.200C3.600 7 8 3 15.500 2.500 15.700 10 11.500 14.300 5 13.200M3 15.200C5.500 11.200 8 8.600 11.500 6.500', 'M9 1.200v15.600M2.240 5.100l13.520 7.800M15.760 5.100L2.240 12.900M6.900 2.700L9 4.600l2.100-1.900M6.900 15.300L9 13.400l2.100 1.900M2.300 7.900l2.700-.85-.65-2.750M15.700 7.900L13 7.050l.65-2.750M2.300 10.100l2.700.85-.65 2.750M15.700 10.100l-2.700.85.65 2.750'], DROP = $('rico').getAttribute('d'), sb = $('season');
+function seasonIcon() { const n = NAMES[season.to], t = 'Season: ' + n, r = n === 'winter' ? 'Snowfall' : 'Rain'; $('sico').setAttribute('d', ICON[season.to]); sb.title = t; sb.setAttribute('aria-label', t); rb.title = r; rb.setAttribute('aria-label', r); $('rico').setAttribute('d', n === 'winter' ? 'M5 3.200a.5.5 0 1 0 .01 0M12.500 2.200a.5.5 0 1 0 .01 0M9 7.200a.5.5 0 1 0 .01 0M3.500 10.200a.5.5 0 1 0 .01 0M14.500 9.200a.5.5 0 1 0 .01 0M7 14.200a.5.5 0 1 0 .01 0M12.500 14.700a.5.5 0 1 0 .01 0' : DROP); }
+sb.onclick = () => { season.next(); seasonIcon(); }; seasonIcon();
+// one step of the change; true while something still changes
+function seasonStep(dt) {
+  const on = season.step(dt); if (on) { growU.forEach((g, i) => { g.value = season.grow(i); for (const t of trees) if (t.season === i && t.on !== g.value > .001) { t.on = !t.on; swapped = true; t.lod.fill(-2); t.old?.fill(-1); t.at?.fill(0); for (const q of t.all) q.userData.objs.forEach(o => { o.visible = t.on; }); } }); applyTime(time); }
+  return !!ring?.season(season, on) || on; } $('play').onclick = () => { glide = null; setPlay(!play); };
 
 // a storey of the towers under the finger ------------------------------------------------------------------------------
 const tag = $('tag'), ray = new T.Raycaster(), m2 = new T.Vector2(); let tagOn = false, tagK = 0, barK = 1, fly = null, down = null, fingers = 0, mouse = null;
@@ -265,7 +286,7 @@ let tick = 0, shMoved = false, mirrored = null; const fr2 = new T.Frustum(), pon
 function mirrorFill(seen) {
   const on = hs.map(h => seen(h.c.x, h.c.z, h.r, 18));
   for (const m of mods) { if (!m.m2) continue; let n = 0; for (const [, h, s, k] of m.r) if (on[h]) { m.m2.userData.b.array.set(HI.subarray(s * 18, (s + k) * 18), n * 18); n += k; } upload(m.m2, n); }
-  for (const t of trees) { let n = 0; for (let i = 0; i < t.n; i++) { const o = i * 8, r = t.r * t.d[o + 5]; if (seen(t.d[o], t.d[o + 2], r * .6, r)) t.mir.userData.b.array.set(t.d.subarray(o, o + 8), n++ * 8); } upload(t.mir, n); }
+  for (const t of trees) { if (!t.on) continue; let n = 0; for (let i = 0; i < t.n; i++) { const o = i * 8, r = t.r * t.d[o + 5]; if (seen(t.d[o], t.d[o + 2], r * .6, r)) t.mir.userData.b.array.set(t.d.subarray(o, o + 8), n++ * 8); } upload(t.mir, n); }
 }
 function mirrorAll(c) { fr2.setFromProjectionMatrix(pm.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse)); mirrorFill((x, z, r, h) => { sph.center.set(x, h * .5, z); sph.radius = r + h * .5; return fr2.intersectsSphere(sph); }); }
 function mirrorOnly(c, wet) {
@@ -283,11 +304,11 @@ function size() { const w = Math.max(innerWidth, 2), h = Math.max(innerHeight, 2
 function glass() { const k = pipe.size.x / Math.max(innerWidth, 2), g = pipe.pOut.u; ['bar', 'tag', 'card'].forEach((id, i) => { const r = $(id).getBoundingClientRect(); g.uG.value[i].set((r.left + r.width / 2) * k, pipe.size.y - (r.top + r.height / 2) * k, r.width / 2 * k, r.height / 2 * k); }); g.uGk.value = k; const s = slider.getBoundingClientRect(); g.uGt.value.set((s.left + 2) * k, (s.right - 2) * k, pipe.size.y - (s.top + s.height / 2) * k); }      // the panels are drawn by the engine, see pipeline.js
 addEventListener('resize', size); { const o = new ResizeObserver(glass); for (const e of [$('bar'), tag, $('card')]) o.observe(e); } size(); applyTime(time);
 if (around) around.bind({ refl, u, movers, towers: towers.mirrored, onCamera: c => pipe.onCamera(c), fill: lite ? mirrorAll : null });
-let rose = false; function glassStep() { const s = u.uSunDir.value, done = rose && !towers.moving; rose = towers.moving; around.step([s.x, s.y, s.z, u.uNight.value, u.uRain.value * .2, u.uLampOn.value], done, 2 * Math.tan(cam.fov * Math.PI / 360) / pipe.size.y); }
+let rose = false; function glassStep() { const s = u.uSunDir.value, done = rose && !towers.moving; rose = towers.moving; around.step([s.x, s.y, s.z, u.uNight.value, u.uRain.value * .2, u.uLampOn.value, ...season.v, ...growU.map(g => g.value), u.uPile.value * .3], done, 2 * Math.tan(cam.fov * Math.PI / 360) / pipe.size.y); }
 function frame(dt) {
   u.uTime.value += dt; if (play) applyTime(time + dt * .55); if (glide) { glide.k = Math.min(glide.k + dt / 2.6, 1); const k = glide.k, s = k * k * (3 - 2 * k); applyTime(glide.a + glide.d * s); if (k >= 1) glide = null; }
   flyStep(dt); tagStep(dt); const t = ctl.target; t.x = Math.min(Math.max(t.x, -200), 200); t.z = Math.min(Math.max(t.z, -160), 160); t.y = Math.min(Math.max(t.y, 0), towers ? 90 : 40); if (ring) ctl.maxDistance = ORBIT - Math.hypot(t.x, t.z); if (!home?.drive(dt)) ctl.update(dt); home?.lens(dt); if (cam.position.y < 1.2) cam.position.y = 1.2; cam.updateMatrixWorld();
-  renderer.info.reset(); moveAll(dt); rainStep(dt); houseLod(cam); treeLod(cam); shrubLod(cam); grassPlace(cam); towers?.step(dt); towers?.clear(cam.position, dt, !!fly); const fresh = shadows(towers && (towers.moving || shMoved) && (!lite || tick % 3 === 0) && (shMoved = towers.moving, true)); towers?.shaded(fresh); if (towers?.moving) shMoved = true; tick++; if (!lite || tick & 1) pipe.drawShadow(shDy, pipe.shadowDyn);      // tablets: moving shadows and the mirror take turns
+  renderer.info.reset(); moveAll(dt); rainStep(dt); const change = seasonStep(dt); houseLod(cam); treeLod(cam); shrubLod(cam); grassPlace(cam); towers?.step(dt); towers?.clear(cam.position, dt, !!fly); if (change) farKey.multiplyScalar(tick % (lite ? 9 : 4) ? 1 : 0); const fresh = shadows((change || towers && (towers.moving || shMoved)) && (!lite || tick % 3 === 0) && (shMoved = !!towers?.moving || change, true)); towers?.shaded(fresh); if (towers?.moving) shMoved = true; tick++; if (!lite || tick & 1) pipe.drawShadow(shDy, pipe.shadowDyn);      // tablets: moving shadows and the mirror take turns
   if (around) glassStep();
   const wet = u.uWet.value > .004, pond = pipe.reflect && (wet || fr.intersectsSphere(pondBox)); u.uReflOn.value = pond ? 1 : 0; if (pond && !(lite && mirrored === wet && (tick & 1 || ring && wet && cam.position.y > 80 && tick & 2))) { mirrored = wet; pipe.drawReflection(refl, cam, wet ? 0 : -.55, lite && (c => mirrorOnly(c, wet))); }     // on a wet day the mirror is the ground
   pipe.render(main, cam, look);
@@ -304,11 +325,12 @@ async function warm(s, like) {
   const rt = like.clone(), all = []; rt.setSize(8, 8); s.traverse(o => { if (o !== s && o.visible && o.geometry) all.push(o); }); for (const o of all) o.visible = false;
   try { for (const o of all) { o.visible = true; renderer.setRenderTarget(rt); renderer.render(s, cam); o.visible = false; await breath(renderer); } } finally { for (const o of all) o.visible = true; rt.dispose(); rt.depthTexture?.dispose(); renderer.setRenderTarget(null); }
 }
-await breath(renderer); const t1 = performance.now(); u.uReflOn.value = 1; bakeSky(renderer, { scene: shSt, isTree: o => o.material === treeD, nw, E, S, W, H, picture: city.tex.ground, u });
+await breath(renderer); const t1 = performance.now(); u.uReflOn.value = 1; bakeSky(renderer, { scene: shSt, isTree: o => o.material === treeD || growM.some(q => q[1] === o.material), nw, E, S, W, H, picture: city.tex.ground, u });
+{ const i = NAMES.indexOf(Q.get('season')); if (i > 0) { season.go(i, 1); season.busy = 9; seasonIcon(); } }
 await breath(renderer);
 for (const [s, rt] of [[main, pipe.main], [refl, pipe.refl], [shSt, pipe.shadow], [shDy, pipe.shadowDyn], [shFar, pipe.shadowFar], ...around ? [[around.scene, around.twin], [around.ground, around.tmp]] : []]) renderer.setRenderTarget(rt), jobs.push(renderer.compileAsync(s, cam));     // the driver builds the shaders side by side
 await Promise.all(jobs); $('pro').style.width = '94%'; if (!Q.has('cold')) await warm(main, pipe.main); const t2 = performance.now(); frame(.016); const t3 = performance.now(); $('pro').style.width = '100%'; $('load').classList.add('off'); setTimeout(() => $('load').remove(), 1000); requestAnimationFrame(loop);
 if (towers) towers.flat.load().then(() => { renderer.setRenderTarget(pipe.main); const j = renderer.compileAsync(towers.flat, cam, main); renderer.setRenderTarget(null); return j; }).catch(e => console.error(e));          // the furniture comes when the city is already on the screen
 // for checks from the console: NSC.time(20), NSC.view([x,y,z],[x,y,z]), await NSC.bench()
 const stats = home && countStats(home);
-window.NSC = { roofs: NSCroofs, ring, towers, stats, card: home, flat: (id, m, move) => home.open(home.parse(id), m, move), around, site, choose: (t, f, m) => choose(t ? { t: t - 1, f: f - 1 } : null, m), set tree(x) { nearTree = x; for (const t of trees) t.lod.fill(-2); }, trees, load: { data: t1 - t0 | 0, shaders: t2 - t1 | 0, first: t3 - t2 | 0 }, rain(r, now) { setRain(!!r); if (now) { rainK = wetK = r ? .999 : .001; } }, u, scene: main, mat, cam, ctl, pipe, look, tr, renderer, lights, M, frame, time: applyTime, view, set near(x) { nearHouse = x; }, get fps() { return fps; }, lite, bench(n = 40) { const gl = renderer.getContext(), px = new Uint8Array(4), done = () => { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); }; frame(.016); done(); const a = performance.now(); for (let i = 0; i < n; i++) frame(.016); done(); return { ms: +((performance.now() - a) / n).toFixed(2), tris: renderer.info.render.triangles, calls: renderer.info.render.calls, size: [pipe.size.x, pipe.size.y] }; } };
+window.NSC = { roofs: NSCroofs, ring, towers, stats, card: home, flat: (id, m, move) => home.open(home.parse(id), m, move), around, site, choose: (t, f, m) => choose(t ? { t: t - 1, f: f - 1 } : null, m), set tree(x) { nearTree = x; for (const t of trees) t.lod.fill(-2); }, trees, load: { data: t1 - t0 | 0, shaders: t2 - t1 | 0, first: t3 - t2 | 0 }, season, turn(i, now) { season.go(i, now ? 1 : 0); if (now) season.busy = 9; seasonIcon(); }, rain(r, now) { setRain(!!r); if (now) { rainK = wetK = r ? .999 : .001; } }, u, scene: main, mat, cam, ctl, pipe, look, tr, renderer, lights, M, frame, time: applyTime, view, set near(x) { nearHouse = x; }, get fps() { return fps; }, lite, bench(n = 40) { const gl = renderer.getContext(), px = new Uint8Array(4), done = () => { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); }; frame(.016); done(); const a = performance.now(); for (let i = 0; i < n; i++) frame(.016); done(); return { ms: +((performance.now() - a) / n).toFixed(2), tris: renderer.info.render.triangles, calls: renderer.info.render.calls, size: [pipe.size.x, pipe.size.y] }; } };

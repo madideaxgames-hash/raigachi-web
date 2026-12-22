@@ -3,12 +3,12 @@
 // each with its own shift of the wave, so the battens climb the tower as ribbons. A storey can be picked: it glows, the ones above it
 // rise and the plan inside is seen. The plan and the flats are only an example, not the client's data.
 import * as T from '../vendor/three.module.js';
-import { HEAD, LIGHT, NOISE, WATER } from './glsl.js?v=1bc64950';
-import { AROUND } from './around.js?v=1bc64950';
-import { openFlat } from './flat.js?v=1bc64950';
-import { BEDS, PALMS, TREES, LAMPS, UPLIGHTS, CARS, WALKS, Y, planting, buildYard } from './yard.js?v=1bc64950';
-import { buildAntennas } from './antenna.js?v=1bc64950';
-import { R, AX, AZ, PER, S0, TURN, outline } from './flats.js?v=1bc64950';
+import { HEAD, LIGHT, NOISE, WATER } from './glsl.js?v=17f33670';
+import { AROUND } from './around.js?v=17f33670';
+import { openFlat } from './flat.js?v=17f33670';
+import { BEDS, PALMS, TREES, LAMPS, UPLIGHTS, CARS, WALKS, Y, planting, buildYard } from './yard.js?v=17f33670';
+import { buildAntennas } from './antenna.js?v=17f33670';
+import { R, AX, AZ, PER, S0, TURN, outline } from './flats.js?v=17f33670';
 
 const LIFT = 16, BASE = .42;
 export const AREA = Math.round((2 * (AX + R)) * (2 * (AZ + R)) - (4 - Math.PI) * R * R);
@@ -119,15 +119,16 @@ ${ROOM}${PANE}void main(){
   else if(p==7){ c=vec3(.36,.25,.16); if(vK.y==2){ vec2 a=abs(vS.xy)-vec2(4.5,2.0); float d=length(max(a,0.))+min(max(a.x,a.y),0.)-6.5, px=fwidth(d);      // the roof terrace: a wooden deck, lawns, a pool
       float w=fract(vS.x*6.5); c=vec3(.36,.25,.16)*(.92+.16*h1(vec2(floor(vS.x*6.5),floor(vS.y/2.4))))*mix(1.,.75+.25*smoothstep(0.,.12,w),1.-smoothstep(.02,.2,fwidth(vS.x*6.5)));
       float in_=max(abs(d+1.6)-1.5,0.), k=abs(vS.x)<5.?0.:1.; if(vS.y>0.&&k<.5){ vec2 b=vec2(vS.x,vS.y-6.9); float e2=max(abs(b.x)-4.5,abs(b.y)-1.5); if(e2<0.){ o=vec4(pool(b,vec2(4.5,1.5),vP,uAx),1.); return; } else if(e2<.3) c=vec3(.62,.60,.56)*mix(1.,.72+.28*smoothstep(0.,.05,abs(fract(max(abs(b.x)-4.5,0.)>0.?b.y/.75:b.x/.75)-.5)),1.-clamp(px*12.,0.,1.)); }
-      else if(in_<=0.&&abs(abs(vS.x)-5.4)>.5){ c=mix(vec3(.085,.135,.028),vec3(.15,.185,.050),vn(vP.xz*2.))*(.8+.4*h1(floor(vP.xz*18.))); rough=.95; } } }
+      else if(in_<=0.&&abs(abs(vS.x)-5.4)>.5){ c=mix(vec3(.085,.135,.028),vec3(.15,.185,.050),vn(vP.xz*2.))*(.8+.4*h1(floor(vP.xz*18.))); c=mix(c,dot(c,vec3(.3,.6,.1))*vec3(1.75,1.28,.34),.62*uFall); rough=.95; } } }
   else if(p==8){ c=vec3(.42,.40,.37); e=c*vec3(1.,.74,.46)*uLampOn*.25; }
   else { c=vec3(.30,.29,.27)*(.9+.2*fbm3(vP.xz)); vec2 q=vS.xy-vec2(vB.w<.5?-2.5:2.4,.1); e=c*vec3(1.,.62,.32)*uLampOn*1.5*exp(-dot(q,q)*.16); }      // the lamps at the foot of the mast (antenna.js)
+  if(p==1) gSnow=mix(.10,.66,smoothstep(.25,1.9,vS.y));      // the balcony above keeps the snow at the railing
   if(gl>.001) e+=vec3(1.,.50,.14)*gl*mix(5.,1.5,uNight)*(p==0||p==6?1.:p==2||p==1?.10:vG.w>.5&&vG.y<.5?.22:.03);
   o=vec4(lit(vP,Surf(c,N,rough,spec,ao,0.,e)),1.); }`;
 const RAIL_F = HEAD + LIGHT + AROUND + COAT + MELT + `in vec3 vP, vN, vS, vR; flat in ivec2 vK; flat in vec4 vB; flat in vec4 vG; in vec2 vT; out vec4 o; const float PERIM=${PER.toFixed(4)};
 void main(){ gLag=vG.z; vec3 N=normalize(vN), W=vP-cameraPosition; float dist=length(W); W/=dist; bool front=dot(N,W)<0.; if(!front) N=-N; float m=vS.x*PERIM, px=dist*uEnvC.w, fine=1.-smoothstep(.02,.10,px), i=floor(vS.x*44.), xx=fract(vS.x*44.), a=h1(vec2(i,vB.x+vB.w*31.)); vec2 t2=normalize(vec2(-N.z,N.x));
   float ga=(a-.5)*.02+fine*sin(m*2.3+vS.z*1.1+a*6.)*.002, gb=(fract(a*7.)-.5)*.014+fine*cos(m*.9+vS.z*3.)*.002;
-  if(uRain>.01&&px<.02){ vec2 g=vec2(m,vS.z)*26., c=floor(g); float h=h1(c+vB.x*3.); vec2 q=fract(g)-.5-(vec2(h1(c+5.),h1(c+9.))-.5)*.4; float r=.12+.26*fract(h*9.); if(h<uRain*.5&&length(q)<r){ ga+=q.x*2.4; gb+=q.y*2.4; } }      // drops on the glass
+  if(uRain>.01&&px<.02&&uSnow<.5){ vec2 g=vec2(m,vS.z)*26., c=floor(g); float h=h1(c+vB.x*3.); vec2 q=fract(g)-.5-(vec2(h1(c+5.),h1(c+9.))-.5)*.4; float r=.12+.26*fract(h*9.); if(h<uRain*.5&&length(q)<r){ ga+=q.x*2.4; gb+=q.y*2.4; } }      // drops on the glass
   vec3 G=normalize(N+vec3(t2.x*ga,gb,t2.y*ga)), R=reflect(W,G), amb=mix(hzn(N),uZenith,.42); float day=coatDay(), F0=mix(uCoat.x*.42,.085,uLampOn), F=F0+(1.-F0)*pow(1.-max(-dot(W,G),.02),5.);
   vec3 S=front?coat(around(vP,R,int(vB.w+.5),vP.y-vS.z,dist,clamp(log2(max(length(fwidth(R))*uTwS.z*.8,1.)),0.,5.)),R,day):amb*vec3(.16,.13,.10)+vR*.25;
   float sd=dot(R,uSunDir), sh=sd>.93?sunShadow(vP,N):0.; S+=uSunCol*sh*(1.-uRain)*(1.-uNight)*(smoothstep(.9985,.9998,sd)*5.+pow(max(sd,0.),160.)*1.);

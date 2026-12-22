@@ -31,12 +31,14 @@ vec3 cell(vec2 x){ vec2 ip=floor(x),fp=fract(x); float f1=8.,f2=8.,id=0.;
 export const HEAD = `
 precision highp float; precision highp int; precision highp sampler2D; precision highp sampler2DArray; precision highp sampler2DShadow; precision highp sampler3D;
 uniform mat4 modelMatrix, viewMatrix, projectionMatrix; uniform vec3 cameraPosition;
-uniform float uTime, uNight, uLampOn, uRain, uWet, uCarOn; uniform vec3 uOrigin;   // uOrigin: x east, y north of the tile middle, metres
+uniform float uTime, uNight, uLampOn, uRain, uWet, uCarOn, uSnow, uFall, uBare, uPile; uniform vec3 uOrigin;   // uOrigin: x east, y north of the tile middle, metres
 
 // web metres -> Unreal centimetres (x east, y south, z up): the same random numbers as in the editor's materials
 vec3 ue(vec3 p){ return vec3(p.x+uOrigin.x, p.z-uOrigin.y, p.y)*100.; }
 // the site of the towers (towers.js): two rectangles along the road, without grass
 uniform vec4 uSiteAx, uSiteR[2]; float inSite(vec2 p){ vec2 q=vec2(dot(p,uSiteAx.xy),dot(p,uSiteAx.zw)); return max(step(abs(q.x-uSiteR[0].x),uSiteR[0].z)*step(abs(q.y-uSiteR[0].y),uSiteR[0].w),step(abs(q.x-uSiteR[1].x),uSiteR[1].z)*step(abs(q.y-uSiteR[1].y),uSiteR[1].w)); }
+// the seasons (season.js): uSnow snow, uFall autumn colours, uBare share of the leaves that are down, uPile how much fresh snow a snowfall has left on the roads
+#define SNOW vec3(.80,.845,.91)
 vec3 qrot(vec4 q, vec3 v){ return v+2.*cross(q.xyz,cross(q.xyz,v)+q.w*v); }
 `;
 
@@ -66,6 +68,13 @@ uniform sampler3D uSkyA, uSkyB; uniform vec3 uAmb;   // uAmb: sky, light from th
 // how much sky a point with this normal sees; b: colour of what covers the rest (baked in skylight.js)
 float skyVis(vec3 P, vec3 N, out vec3 b){ vec3 q=P+N*1.15; float k=pow(clamp((q.y-.35)/59.65,0.,1.),1./1.7); vec3 t=vec3(clamp(tileUV(q),0.,1.),(k*13.+.5)/14.);
   vec4 B=texture(uSkyB,t), A=texture(uSkyA,t); float w=smoothstep(.0,.12,B.a); if(uRing>0.){ vec2 e=abs(tileUV(q)-.5); w*=1.-smoothstep(.497,.503,max(e.x,e.y)); } A=mix(vec4(.35,0.,.35,0.),A/max(B.a,.03),w); b=mix(vec3(.18,.16,.13),B.rgb/max(B.a,.03),w); return clamp(A.x+dot(A.yzw,N),0.,1.); }
+float gSnow=1.;     // how much snow a surface takes: 0 under a roof, little where people walk and drive
+// it lies where the surface looks up; a thin layer has holes
+float snowOn(vec3 P, vec3 N){ float k=uSnow*gSnow*1.35*smoothstep(.30,.72,N.y); if(k<.01) return 0.; float n=fbm3(P.xz*.42+3.)*.95+.10*vn(P.xz*3.7); return smoothstep(n-.13,n+.13,k); }
+// fallen leaves: each one near, their mean colour further; dens: how thick they lie, px: size of a pixel in metres
+vec3 litter(vec3 c, vec2 p, float dens, float px){ dens*=uFall*(1.-uSnow); if(dens<.004) return c; float f=1.-clamp(px*16.-.4,0.,1.), a=clamp(dens*(.30+1.1*smoothstep(.30,.68,fbm3(p*.45+7.))),0.,1.); vec3 far=mix(c,vec3(.50,.285,.045),a*.72); if(f<.01) return far;
+  vec3 r=c; for(int j=0;j<2;j++){ vec2 s=p*(j==0?7.3:6.1)+float(j)*vec2(.37,.71), i=floor(s), q=s-i-.5; float h=h1(i+float(j)*17.), w=h1(i+5.3), t=w*6.283; q-=(vec2(h1(i+3.1),h1(i+8.7))-.5)*.36; q=vec2(q.x*cos(t)+q.y*sin(t),q.y*cos(t)-q.x*sin(t)); float e=.19*sqrt(max(1.-pow(abs(q.x)/.36,1.6),0.))*(1.+q.x*.9);      // a pointed leaf
+    float on=step(h1(i+11.9),a*.92)*smoothstep(.02,-.02,abs(q.y)-e); vec3 l=h<.42?mix(vec3(.60,.34,.035),vec3(.76,.54,.09),h*2.4):h<.78?vec3(.58,.205,.028):vec3(.33,.075,.028); r=mix(r,l*(.62+.65*w)*(1.-.35*smoothstep(.03,.0,abs(q.y))),on); } return mix(far,r,f); }
 float gSky=1., gSun=0.;      // gSky 0: the surface brings its own picture of the sky; gSun: lit() leaves the shadow here
 float gLag=0.;      // a moving storey looks its shadow up where it stood when the map was drawn: the map may be a few frames old
 float sunShadow(vec3 P, vec3 N){ P.y+=gLag;
@@ -116,7 +125,7 @@ vec2 rings(vec2 p, float t){ vec2 ip=floor(p), g=vec2(0);
   for(int j=-1;j<=1;j++) for(int i=-1;i<=1;i++){ vec2 c=ip+vec2(i,j); float h=h1(c), a=t+h, n=floor(a), f=a-n; vec2 o=vec2(h1(c+n*3.1),h1(c+n*5.7+9.)); if(h1(c+n*1.7+31.)>uRain) continue;
     vec2 d=p-c-o; float l=length(d), r=f*.95, w=.09+.05*f; float x=(l-r)/w; g+=d/max(l,.02)*(-x)*exp(-x*x*1.6)*(1.-f)*(1.-f)*smoothstep(0.,.08,f); }
   return g; }
-vec2 drops(vec2 p, float px){ if(uRain<.01||px>.178) return vec2(0);
+vec2 drops(vec2 p, float px){ if(uRain<.01||px>.178||uSnow>.35) return vec2(0);
 #ifdef LITE
   if(px>.05) return vec2(0); return rings(p*2.5,uTime*1.35)*.42*clamp(1.25-px*25.,0.,1.);
 #endif
@@ -140,14 +149,15 @@ vec3 wetMirror(vec3 c, vec3 P, float pud, float film, float px){
 vec3 lightOnly(vec3 P, vec3 N, float ao, float tr, out vec3 ad, out float k){
   vec3 V=cameraPosition-P; float d=length(V); V/=d; float sh=sunShadow(P+(N*.5+uSunDir*.5)*LEAF_OUT*tr,mix(N,uSunDir,tr*.6)), nl=dot(N,uSunDir);
   vec3 c=uSunCol*sh*(max(mix(nl,(nl+.35)/1.35,tr),0.)+vec3(1.05,1.15,.32)*tr*THROUGH*pow(max(dot(-V,uSunDir)*.5+.5,0.),2.));
-  vec3 bc; float vis=skyVis(P,N,bc); vis=mix(vis,max(vis,.5+.3*N.y),tr*.45); bc=mix(bc,vec3(dot(bc,vec3(.3,.6,.1))),1.-uAmb.z);
+  vec3 bc; float vis=skyVis(P,N,bc); vis=mix(vis,max(vis,.5+.3*N.y),tr*.45); bc=mix(bc,vec3(dot(bc,vec3(.3,.6,.1))),1.-uAmb.z); bc=mix(bc,vec3(.42,.45,.50),.6*uSnow);
   vec3 sky=mix(hzn(N),uZenith,.42+.22*N.y)*mix(vec3(1.04,1.,.88),vec3(1),uNight)+.02*uGlow, sunB=uSunCol*max(uSunDir.y,0.)*.8+mix(uHorizon,uZenith,.6)*.6;
   c+=(sky*uAmb.x*vis+(bc*sunB*uAmb.y+uBounce*.30)*(1.-vis))*ao;
   c+=lampLight(P,N,V,Surf(vec3(1),N,.9,0.,ao,tr,vec3(0)))*mix(1.,ao,.6);
   k=exp(-d*uFog*exp(-max(P.y,0.)*.012)); ad=mix(hzn(-V),uVoid,.35)*(1.-k)+uSunCol*ggx(N,V,uSunDir,.55,.04)*.35*tr*sh*k; return c; }
-vec3 litMatte(vec3 P, vec3 N, vec3 alb, float ao){ vec3 ad; float k; vec3 l=lightOnly(P,N,ao,0.,ad,k); float up=smoothstep(.35,.8,N.y); return alb*(1.-uWet*(.16+.22*up))*l*k+ad; }
+vec3 litMatte(vec3 P, vec3 N, vec3 alb, float ao){ if(uSnow>.002) alb=mix(alb,SNOW,snowOn(P,N)); vec3 ad; float k; vec3 l=lightOnly(P,N,ao,0.,ad,k); float up=smoothstep(.35,.8,N.y); return alb*(1.-uWet*(.16+.22*up))*l*k+ad; }
 #endif
 vec3 lit(vec3 P, Surf s){
+  if(uSnow>.002){ float k=snowOn(P,s.N); s.alb=mix(s.alb,SNOW*(.93+.07*s.ao),k); s.rough=mix(s.rough,.95,k); s.spec*=1.-.8*k; s.trans*=1.-k; s.emi*=1.-.85*k; }
   if(uWet>.002){ float up=smoothstep(.35,.8,s.N.y)*(1.-s.trans); s.alb*=1.-uWet*(.16+.22*up)*step(s.trans,.5)*step(.1,s.rough); s.rough=mix(s.rough,min(s.rough,.30),uWet*(.35+.6*up)*(1.-.5*s.trans)); s.spec=mix(s.spec,1.,uWet*max(up,.3)); }
   vec3 V=normalize(cameraPosition-P); vec3 N=s.N;
   float sh=sunShadow(P+(N*.5+uSunDir*.5)*LEAF_OUT*s.trans,mix(N,uSunDir,s.trans*.6)); gSun=sh; float nl=dot(N,uSunDir);
@@ -156,7 +166,7 @@ vec3 lit(vec3 P, Surf s){
   c+=s.alb*vec3(1.05,1.15,.32)*uSunCol*s.trans*THROUGH*pow(max(dot(-V,uSunDir)*.5+.5,0.),2.)*sh;      // light through the leaves
   c+=uSunCol*ggx(N,V,uSunDir,s.rough,.04)*s.spec*sh;
   vec3 bc; float vis=skyVis(P,N,bc); vis=mix(vis,max(vis,.5+.3*N.y),s.trans*.45);
-  bc=mix(bc,vec3(dot(bc,vec3(.3,.6,.1))),1.-uAmb.z);
+  bc=mix(bc,vec3(dot(bc,vec3(.3,.6,.1))),1.-uAmb.z); bc=mix(bc,vec3(.42,.45,.50),.6*uSnow);
   vec3 sky=mix(hzn(N),uZenith,.42+.22*N.y)*mix(vec3(1.04,1.,.88),vec3(1),uNight)+.02*uGlow, sunB=uSunCol*max(uSunDir.y,0.)*.8+mix(uHorizon,uZenith,.6)*.6;
   vec3 amb=sky*uAmb.x*vis+(bc*sunB*uAmb.y+uBounce*.30)*(1.-vis);
   c+=s.alb*amb*s.ao;

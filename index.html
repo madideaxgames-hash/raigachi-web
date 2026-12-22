@@ -14,7 +14,7 @@
   canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
   canvas:active { cursor: grabbing; }
   /* only the layout: the glass itself is drawn by the engine (pipeline.js) */
-  #bar { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(400px, calc(100vw - 32px)); height: 56px; padding: 0 6px; display: flex; align-items: center; border-radius: 28px; }
+  #bar { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(444px, calc(100vw - 32px)); height: 56px; padding: 0 6px; display: flex; align-items: center; border-radius: 28px; }
   #tag { position: fixed; left: 50%; bottom: calc(86px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(400px, calc(100vw - 32px)); height: 64px; padding: 0 8px 0 24px; display: flex; align-items: center; gap: 2px; opacity: 0; text-shadow: 0 1px 3px rgba(0,0,0,.4); }
   #tag[hidden] { display: none; } #tag div { flex: 1; min-width: 0; } #tag b { display: block; font-size: 19px; font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums; } #tag span { display: block; font-size: 13px; white-space: nowrap; opacity: .8; }
   #tag.hint { justify-content: center; padding: 0 20px; text-align: center; pointer-events: none; } #tag.hint button { display: none; } #tag.hint b { font-size: 16px; }
@@ -49,7 +49,7 @@
   button:active { background: rgba(255,255,255,.2); }
   button:focus-visible, input:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; border-radius: 22px; }
   svg { width: 18px; height: 18px; fill: currentColor; filter: brightness(1.7) drop-shadow(0 1px 2px rgba(0,0,0,.35)); }      /* brightness: the dark mode of Samsung's browser greys white icons */
-  #tag svg, #card button svg, #rain svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; } #rain[aria-pressed=true] svg { fill: currentColor; }
+  #tag svg, #card button svg, #rain svg, #season svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; } #rain[aria-pressed=true] svg { fill: currentColor; }
   #clock { font-variant-numeric: tabular-nums; font-size: 17px; font-weight: 600; padding: 0 10px; text-shadow: 0 1px 3px rgba(0,0,0,.4); }
   #time { flex: 1; min-width: 60px; appearance: none; height: 44px; background: none; cursor: pointer; margin: 0 6px; }
   #time::-webkit-slider-runnable-track { height: 4px; } #time::-moz-range-track { height: 4px; background: none; }      /* the line is in the glass */
@@ -93,9 +93,10 @@
   <button id="play" aria-label="Play time"><svg viewBox="0 0 18 18"><path id="ico" d="M4 2l12 7-12 7z"/></svg></button>
   <input id="time" type="range" min="0" max="24" step="0.02" value="16.4" aria-label="Time of day">
   <button id="clock" aria-label="Day, sunset, night" title="Day, sunset, night">16:24</button>
-  <button id="rain" aria-pressed="false" aria-label="Rain" title="Rain"><svg viewBox="0 0 18 18"><path d="M9 1.5c3 3.9 5 6.600 5 9.300a5 5 0 0 1-10 0C4 8.100 6 5.400 9 1.500z"/></svg></button>
+  <button id="season" aria-label="Season: summer" title="Season: summer"><svg viewBox="0 0 18 18"><path id="sico" d=""/></svg></button>
+  <button id="rain" aria-pressed="false" aria-label="Rain" title="Rain"><svg viewBox="0 0 18 18"><path id="rico" d="M9 1.5c3 3.9 5 6.600 5 9.300a5 5 0 0 1-10 0C4 8.100 6 5.400 9 1.500z"/></svg></button>
 </div>
 <div id="load"><div><!--logo--><div id="logo" role="img" aria-label="Aphelion"><b class="cut ink back"></b><b class="dot"></b><b class="cut body"></b><b class="cut ink front"></b><b class="dot near"></b></div><!--/logo--><div class="line"><i id="pro"></i></div></div></div>
-<script type="module" src="./src/main.js?v=1bc64950"></script>
+<script type="module" src="./src/main.js?v=17f33670"></script>
 </body>
 </html>

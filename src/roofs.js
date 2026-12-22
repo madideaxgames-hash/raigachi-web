@@ -1,10 +1,10 @@
 // Life on the roofs: washing on lines (saris, shirts, sheets), plants in pots, a few solar panels. One mesh for the whole city;
 // a corner carries its colour and how much the wind moves it. Places: a line lies whole on its roof, away from the stair head and the tanks.
 import * as T from '../vendor/three.module.js';
-import { HEAD, LIGHT } from './glsl.js?v=1bc64950';
+import { HEAD, LIGHT } from './glsl.js?v=17f33670';
 
 const V = HEAD + `in vec3 position; in vec4 aN, aC; out vec3 vP, vN; flat out vec3 vC; flat out float vK;     // aN.w: how far the cloth hangs out of its line 0..126 (it stands still, the user's choice), 127 a post, a rope or a pot, -1 a plant, -2 a solar panel
-void main(){ vec3 p=position; float w=aN.w>0.&&aN.w<126.5?aN.w/127.:0.; if(w>0.){ float f=p.x*.9+p.z*.7; p+=vec3(sin(f),0.,cos(f*.83))*w*.10; }
+void main(){ vec3 p=position; float w=aN.w>0.&&aN.w<126.5?aN.w/127.:0.; if(w>0.&&uSnow>.3){ gl_Position=vec4(0.,0.,-9.,1.); return; } if(w>0.){ float f=p.x*.9+p.z*.7; p+=vec3(sin(f),0.,cos(f*.83))*w*.10; }
   vP=p; vN=aN.xyz/127.; vC=aC.rgb*aC.rgb; vK=aN.w; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`;
 const F = HEAD + LIGHT + `in vec3 vP, vN; flat in vec3 vC; flat in float vK; out vec4 o;
 void main(){ vec3 N=normalize(vN); if(dot(N,cameraPosition-vP)<0.) N=-N; bool cloth=vK>=0.&&vK<127., panel=vK<-1.5; vec3 c=vC; if(vK==-1.) c*=.30+.65*vn(vP.xz*11.+vP.y*14.);

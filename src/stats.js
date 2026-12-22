@@ -2,7 +2,7 @@
 // a visit is a random word that lives until the page is closed. The address of the receiver stands in <meta name="stats">; without it nothing is sent.
 // The page opened once with ?me is not counted on this device any more (for ourselves), ?me=0 takes that back.
 // With ?test a visit is written down but not shown (stats.html?test shows it): to try the receiver.
-import { idOf } from './flats.js?v=1bc64950';
+import { idOf } from './flats.js?v=17f33670';
 
 const TICK = 250, SHORT = 1000, IDLE = 60000, SEND = 30000, MODES = ['inside', 'tower', 'view'];
 

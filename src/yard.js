@@ -1,8 +1,8 @@
 // The ground at the towers: a drive with canopies at the doors, a pool with a fountain, a garden path, benches, lamps, a few people and cars.
 // Everything is in the site's own metres: a along the main road, b away from it.
 import * as T from '../vendor/three.module.js';
-import { HEAD, LIGHT, WATER } from './glsl.js?v=1bc64950';
-import { plant } from './shrub.js?v=1bc64950';
+import { HEAD, LIGHT, WATER } from './glsl.js?v=17f33670';
+import { plant } from './shrub.js?v=17f33670';
 
 export const Y = .16;
 // beds: middle, half size. The first is the green strip between the drive and the pavement, the last the garden behind the towers
@@ -28,7 +28,7 @@ const N3 = q => q.map(x => x.toFixed(2)).join(',');
 const YARD_F = HEAD + LIGHT + WATER + `in vec3 vP; in vec2 vQ; uniform vec4 uBeds[7], uAx; out vec4 o;
 float rbox(vec2 p, vec2 h, float r){ vec2 e=abs(p)-h+r; return length(max(e,0.))+min(max(e.x,e.y),0.)-r; }
 void main(){ float px=length(fwidth(vP.xz)), d=1e3; vec2 pq=vQ-vec2(${N3(POOL.slice(0, 2))}), ph=vec2(${N3(POOL.slice(2))});
-  if(all(lessThan(abs(pq),ph))){ o=vec4(pool(pq,ph,vP,uAx),1.); return; }
+  if(all(lessThan(abs(pq),ph))){ vec3 w=pool(pq,ph,vP,uAx); if(uSnow>.002){ float n=fbm(vP.xz*.6+3.); vec3 ice=mix(vec3(.20,.33,.38),SNOW,smoothstep(.38,.52,n)); gSnow=0.; w=mix(w,lit(vP,Surf(ice,vec3(0,1,0),.4,.3,1.,0.,vec3(.30,.60,.75)*uLampOn*.35*(1.-smoothstep(.38,.52,n)))),smoothstep(.25,.7,uSnow)); } o=vec4(w,1.); return; }
   for(int i=0;i<7;i++){ vec4 b=uBeds[i]; d=min(d,rbox(vQ-b.xy,b.zw,min(min(b.z,b.w),3.))); }
   if(vQ.y>44.){ vec2 q=(vQ-vec2(${N3(ARC.slice(0, 2))}))/vec2(${N3(ARC.slice(2))}); d=max(d,.85-min(abs(length(q)-1.)*9.,length(vQ-vec2(${N3(NOOK.slice(0, 2))}))-${(NOOK[2] - .85).toFixed(2)})); }
   // the drive: a lane in front of the doors and two ways to the road
@@ -39,17 +39,18 @@ void main(){ float px=length(fwidth(vP.xz)), d=1e3; vec2 pq=vQ-vec2(${N3(POOL.sl
   c=mix(c,vec3(.62,.60,.56),1.-smoothstep(.10,.10+px,abs(dl)));
   float kerb=1.-smoothstep(.16,.16+px,abs(d)); if(d<0.){ float n=fbm(vP.xz*.35), h=vn(vP.xz*9.); c=mix(vec3(.085,.135,.028),vec3(.15,.185,.050),n)*(.75+.5*mix(.5,h,clamp(1.-px*5.,0.,1.))); rough=.95; } c=mix(c,vec3(.55,.52,.48),kerb);
   if(uLampOn>.004){ float k=max(abs(pq.x)-ph.x,abs(pq.y)-ph.y)-.5; e=c*uLampOn*(vec3(1.,.60,.28)*(exp(-abs(d)*(d<0.?2.4:1.15))*1.5+exp(-abs(dl)*2.2)*.35)+vec3(.45,.85,1.)*exp(-max(k,0.)*.9)*.55); }      // light lines under the kerbs
-  vec3 l=lit(vP,Surf(c,vec3(0,1,0),rough,.2,1.,0.,e)); if(uWet>.004&&d>0.&&uReflOn>.5){ vec3 V=normalize(cameraPosition-vP); float f=.08+.8*pow(1.-max(V.y,0.),4.); l=mix(l,mirror(vP,vec2(vn(vP.xz*3.)-.5)*.02,1.6),clamp(f*uWet,0.,.75)); } o=vec4(l,1.); }`;
+  if(uFall>.002){ if(d<0.) c=mix(c,dot(c,vec3(.3,.6,.1))*vec3(1.75,1.28,.34),.55*uFall); c=litter(c,vP.xz,d<0.?.55:lane?.07:.24,px); } if(uSnow>.002) gSnow=min((d<0.?1.:kerb>.5?.7:lane?.12:.24)+.28*uPile,1.); vec3 l=lit(vP,Surf(c,vec3(0,1,0),rough,.2,1.,0.,e)); if(uWet>.004&&d>0.&&uReflOn>.5){ vec3 V=normalize(cameraPosition-vP); float f=.08+.8*pow(1.-max(V.y,0.),4.); l=mix(l,mirror(vP,vec2(vn(vP.xz*3.)-.5)*.02,1.6),clamp(f*uWet,0.,.75)); } o=vec4(l,1.); }`;
 
 // things that stand there. aN.w: 0 stone, 1 metal, 2 wood, 3 a lamp, 4 a low green roof, 5 glass of the doors; aC.a: light of its own at night
 const THING_V = HEAD + `uniform vec4 uAx; in vec3 position; in vec4 aN, aC; out vec3 vP, vN, vL; flat out vec4 vC; flat out int vK; void main(){ vL=position; vP=vec3(position.x*uAx.x+position.z*uAx.z,position.y,position.x*uAx.y+position.z*uAx.w); vec3 n=aN.xyz/127.; vN=vec3(n.x*uAx.x+n.z*uAx.z,n.y,n.x*uAx.y+n.z*uAx.w); vC=vec4(aC.rgb*aC.rgb,aC.a); vK=int(aN.w+.5); gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }`;
 const THING_F = HEAD + LIGHT + `in vec3 vP, vN, vL; flat in vec4 vC; flat in int vK; out vec4 o;
 void main(){ vec3 N=normalize(vN), c=vC.rgb; if(dot(N,cameraPosition-vP)<0.) N=-N; float rough=.8, spec=.2, px=length(fwidth(vL.xz)); if(vK==1){ rough=.4; spec=.7; } else if(vK==0) c*=.92+.14*fbm3(vL.xz*.8+vL.y);
   else if(vK==2){ float w=fract(vL.x*7.); c*=(.88+.22*h1(vec2(floor(vL.x*7.),3.)))*mix(1.,.72+.28*smoothstep(0.,.14,w),1.-smoothstep(.02,.2,px*7.)); } else if(vK==4) c=mix(vec3(.10,.15,.035),vec3(.20,.22,.06),vn(vL.xz*2.3))*(.75+.5*vn(vL.xz*11.));
+  if(vK==4&&uFall>.002) c=mix(c,dot(c,vec3(.3,.6,.1))*vec3(2.0,1.22,.34),.75*uFall); if(vK==1&&vC.a>.5){ gSnow=0.; c*=1.-.88*uSnow*(1.-uLampOn); }      // the letters: dark on the snow by day
   if(vK==5){ vec3 V=normalize(cameraPosition-vP), R=reflect(-V,N); float f=.16+.7*pow(1.-max(dot(N,V),0.),4.), y=clamp((vL.y-.2)/3.,0.,1.); vec3 hall=mix(vec3(.62,.30,.11),vec3(1.,.60,.27),smoothstep(.02,.9,y))*uLampOn*.26+(uHorizon+uZenith)*.032*(1.2-y*.6); vec3 sky=mix(uZenith,uHorizon*.75,smoothstep(.9,.55,y+R.y*.5)); sky=mix(sky,sky*vec3(.30,.31,.30),smoothstep(.62,.40,y+R.y*.4)); o=vec4(hall+sky*f,1.); return; }
   vec3 e=vC.rgb*vC.a*uLampOn*(vK==3?vec3(16.,10.5,5.6):vec3(1.5,.95,.52)); if(vK==3) c=vec3(.7,.68,.62); o=vec4(lit(vP,Surf(c,N,rough,spec,1.,0.,e)),1.); }`;
 // the water of the fountain: a flat plume that turns to the camera. aW: middle (x, z), height, half width
-const JET_V = HEAD + `uniform vec4 uAx; in vec2 position; in vec4 iA; out vec2 vU; out vec3 vP; flat out float vS; void main(){ vec3 p=vec3(iA.x*uAx.x+iA.y*uAx.z,${(Y - .13).toFixed(2)},iA.x*uAx.y+iA.y*uAx.w), r=normalize(vec3(cameraPosition.z-p.z,0.,p.x-cameraPosition.x)); vU=vec2(position.x,position.y*.5+.5); vS=iA.x*1.7; p+=r*position.x*iA.w; p.y+=vU.y*iA.z; vP=p; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`;
+const JET_V = HEAD + `uniform vec4 uAx; in vec2 position; in vec4 iA; out vec2 vU; out vec3 vP; flat out float vS; void main(){ vec3 p=vec3(iA.x*uAx.x+iA.y*uAx.z,${(Y - .13).toFixed(2)},iA.x*uAx.y+iA.y*uAx.w), r=normalize(vec3(cameraPosition.z-p.z,0.,p.x-cameraPosition.x)); vU=vec2(position.x,position.y*.5+.5); vS=iA.x*1.7; p+=r*position.x*iA.w; p.y+=vU.y*iA.z*(1.-smoothstep(.0,.35,uSnow)); vP=p; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`;
 const JET_F = HEAD + LIGHT + `in vec2 vU; in vec3 vP; flat in float vS; out vec4 o; void main(){ float x=abs(vU.x), y=vU.y, t=uTime; float up=vn(vec2(vU.x*9.+vS*7.,y*5.-t*7.)), dn=vn(vec2(vU.x*13.+vS*3.,y*4.+t*5.));
   float core=smoothstep(.13+.10*y,.03,x)*(.55+.65*up)*smoothstep(1.,.86,y), top=.93-x*x*1.15, fall=smoothstep(.02,.22,x)*smoothstep(1.,.55,x)*smoothstep(top,top-.12,y)*smoothstep(-.05,.5,y+.25)*pow(dn,1.6)*1.1, foot=smoothstep(.16,.0,y)*smoothstep(1.,.2,x)*(.4+.6*up);
   float a=clamp(core*.85+fall*.62+foot*.5,0.,.92); if(a<.01) discard; float sh=sunShadow(vP,vec3(0.,1.,0.)); vec3 c=mix(uHorizon,uZenith,.4)*uAmb.x*.62+uSunCol*sh*.36+vec3(.62,.92,1.)*uLampOn*(1.25*exp(-y*1.5)+.25); o=vec4(c*a,a); }`;

@@ -2,12 +2,15 @@
 // trees are flat pictures taken of the real models at the start, the ground is one picture, the light of the street lamps another one.
 // Data: tools/web_ring.py. Beyond the edge the city goes on in pictures: far.js.
 import * as T from '../vendor/three.module.js';
-import { unpack } from './data.js?v=1bc64950';
-import { HEAD, LIGHT, WINDOW } from './glsl.js?v=1bc64950';
-import { GROUND_C, TREE_V, TREE_F } from './materials.js?v=1bc64950';
-import { buildFar } from './far.js?v=1bc64950';
-import { breath } from './lite.js?v=1bc64950';
+import { unpack } from './data.js?v=17f33670';
+import { HEAD, LIGHT, WINDOW } from './glsl.js?v=17f33670';
+import { GROUND_C, TREE_V, TREE_F } from './materials.js?v=17f33670';
+import { buildFar } from './far.js?v=17f33670';
+import { breath } from './lite.js?v=17f33670';
+import { firGeo, FIR } from './fir.js?v=17f33670';
 
+// what stands in the places of the palms: in autumn a tree of the library (scale across, up), in winter a fir (scale across, up); for a palm of size 1
+export const SWAPS = { SM_Cocos_nucifera_01: ['SM_Samanea_saman_01', .66, 1.24, 1.10, 1.14], SM_Cocos_nucifera_02: ['SM_Samanea_saman_01', .60, 1.08, 1.02, 1.02], MT_PM_V97_Roystonea_regia_01_01: ['SM_Samanea_saman_01', .52, 1.20, .92, 1.06] };
 export const ORBIT = 600;                                          // metres from the middle: the camera goes no further
 const TYPES = { f32: Float32Array, u32: Uint32Array, u16: Uint16Array, i8: Int8Array, u8: Uint8Array, i16: Int16Array }, v = x => ({ value: x });
 export async function loadRing(name) {
@@ -39,7 +42,7 @@ void main(){ vec3 N=vN; if(dot(N,cameraPosition-vP)<0.) N=-N; int k=vK.x&15; vec
     c*=t.r*1.2*(.62+.70*dirt); c=mix(c,vec3(.030,.038,.045)+uZenith*.05,t.a); vis=mix(.30,.50,smoothstep(0.,9.,vP.y)); c*=mix(.72,1.,smoothstep(0.,1.3,vP.y)); }
   else if(k==1){ c*=.62+.70*dirt; vis=.94; }
   else if(k==2) c*=.80+.30*dirt;
-  if(N.y>.5) vis=.94;
+  if(N.y>.5) vis=.94; if(uSnow>.002) c=mix(c,SNOW*(.94+.12*dirt),snowOn(vP,N));
   float sh=farShadow(vP,N); c*=1.-uWet*(.16+.22*step(.5,N.y));
   vec3 l=ringLight(vP,N,vis,sh,0.)+poolLight(vP,N);
   o=vec4(veil(c*l+e,vP),1.); }`;
@@ -56,7 +59,7 @@ const GROUND_F = HEAD + RING + `
 uniform sampler2D uBaked; in vec3 vP; flat in int vK; out vec4 o;
 void main(){ vec3 N=vec3(0,1,0); vec4 t=texture(uBaked,vP.xz/2048.+.5); vec3 c=t.rgb*t.rgb; float vis=t.a;
   if(vK==5){ vec3 V=normalize(cameraPosition-vP); vec2 g=vec2(fbm3(vP.xz*.21+uTime*.06),fbm3(vP.xz*.21+9.-uTime*.05))-.45; N=normalize(vec3(g.x*.10,1.,g.y*.10)); float f=.05+.95*pow(1.-max(dot(N,V),0.),5.); vec3 R=reflect(-V,N); R.y=abs(R.y);
-    c=vec3(.060,.076,.042)*ringLight(vP,vec3(0,1,0),.95,farShadow(vP,vec3(0,1,0)),0.); c=mix(c,skyCol(R),clamp(f*.85+.06,0.,1.))+uSunCol*ggx(N,V,uSunDir,.14,.04); o=vec4(veil(c,vP),1.); return; }
+    float ic=smoothstep(.4,.8,uSnow); c=mix(vec3(.060,.076,.042),mix(vec3(.22,.32,.37),SNOW,smoothstep(.42,.60,g.x+g.y*.4+.55)),ic)*ringLight(vP,vec3(0,1,0),.95,farShadow(vP,vec3(0,1,0)),0.); c=mix(c,skyCol(R),clamp(f*.85+.06,0.,1.)*(1.-.75*ic))+uSunCol*ggx(N,V,uSunDir,.14,.04); o=vec4(veil(c,vP),1.); return; }
   if(vK>0){
 #ifdef LITE
     float n=t.a*.35+.32;
@@ -64,6 +67,8 @@ void main(){ vec3 N=vec3(0,1,0); vec4 t=texture(uBaked,vP.xz/2048.+.5); vec3 c=t
     float n=fbm3(vP.xz*.17);
 #endif
     c=vK==1?vec3(.080,.0785,.076)*(.66+.75*n):vK==2?vec3(.285,.235,.195)*(.70+.65*n):vK==3?mix(vec3(.10,.115,.040),vec3(.16,.125,.08),n):vK==4?vec3(.215,.155,.098)*(.7+.65*n):vec3(.115,.085,.052); vis=mix(vis,1.,.5); if(vK==6) vis=.4; }
+  if(uFall>.002&&vK!=6){ float g=clamp((c.g-max(c.r,c.b)*.97)*60.,0.,1.); if(vK==0||vK==3) c=mix(c,dot(c,vec3(.3,.6,.1))*vec3(1.80,1.24,.34),.66*uFall*g); }
+  if(uSnow>.002&&vK!=6){ gSnow=vK==0||vK==3?1.:vK==1?.26:vK==2?.50:.75; c=mix(vK==1?c*(1.-.25*uSnow):c,SNOW,snowOn(vP,N)); }
   c*=1.-uWet*(vK>0?.42:.30); vec3 l=ringLight(vP,N,vis,farShadow(vP,N),0.)+poolLight(vP,N); c*=l;
   if(uWet>.004&&vK>0&&vK<3&&uReflOn>.5&&dot(vP-cameraPosition,vP-cameraPosition)<REACH){ vec3 V=normalize(cameraPosition-vP); float f=.10+.75*pow(1.-max(V.y,0.),4.); c=mix(c,mirror(vP,vec2(0),2.5),clamp(f*uWet,0.,.7)); }
   o=vec4(veil(c,vP),1.); }`;
@@ -82,7 +87,7 @@ void main(){ int k=int(iA.w+.5); float s=iA.z, R=uKind[k].x*s; vec3 C=vec3(iA.x,
   gl_Position=projectionMatrix*viewMatrix*vec4(P,1.); }`;
 const TREE_IF = HEAD + RING + `
 uniform sampler2DArray uImp; uniform vec4 uCal; in vec3 vU; in float vW; in vec3 vL, vP; out vec4 o;
-void main(){ float l=floor(vU.z+.5); vec4 t=texture(uImp,vec3(vU.xy,l)); if(vW>.01) t=mix(t,texture(uImp,vec3(vU.xy,l+1.)),vW); vec2 d=fwidth(vU.xy)*256.; float m=max(log2(max(d.x,d.y)),0.), a=t.a*(1.+.20*m); a=clamp((a-.42)/max(fwidth(a),.10)+.5,0.,1.); if(a<.03) discard; vec3 c=t.rgb/max(t.a,.02); c*=c; c*=uCal.rgb*pow(max(dot(c,vec3(.3,.6,.1)),.001)*12.,uCal.w); o=vec4(veil(c*vL,vP),a); }`;
+void main(){ float l=floor(vU.z+.5); vec4 t=texture(uImp,vec3(vU.xy,l)); if(vW>.01) t=mix(t,texture(uImp,vec3(vU.xy,l+1.)),vW); vec2 d=fwidth(vU.xy)*256.; float m=max(log2(max(d.x,d.y)),0.), a=t.a*(1.+.20*m); a=clamp((a-.42)/max(fwidth(a),.10)+.5,0.,1.); if(a<.03) discard; vec3 c=t.rgb/max(t.a,.02); c*=c; { float g=pow(max(dot(c,vec3(.3,.6,.1)),.001)*12.,uCal.w); c*=uCal.rgb*mix(g,min(g,1.),max(uFall,uSnow)); } o=vec4(veil(c*vL,vP),a); }`;
 const TREE_DF = HEAD + `uniform sampler2DArray uImp; in vec3 vU; out vec4 o; void main(){ if(texture(uImp,vec3(vU.xy,floor(vU.z+.5))).a<.35) discard; o=vec4(1.); }`;
 const LAMP_V = HEAD + `in vec3 position; in vec4 aN; in vec4 iA; in vec3 iS; in vec4 iC; out vec3 vP; flat out vec3 vN; flat out vec4 vC;
 void main(){ float c=cos(iA.w),s=sin(iA.w); mat3 R=mat3(c,0,-s,0,1,0,s,0,c); vP=R*(position*iS)+iA.xyz; vN=R*(aN.xyz/127.); vC=vec4(iC.rgb,step(.5,aN.w)); gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }`;
@@ -161,11 +166,15 @@ export async function buildRing(ring, { u, renderer, city, M, main, refl, ground
 
   // trees: pictures of the models from five heights ---------------------------------------------------------------------
   const S = 256, imp = new T.WebGLArrayRenderTarget(S, S, 40, { depthBuffer: false, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter }), tmp = new T.WebGLRenderTarget(S * 2, S * 2, { minFilter: T.LinearFilter, magFilter: T.LinearFilter }), kinds = [], order = R.tree_order, shot = new T.OrthographicCamera(-1, 1, 1, -1, 0, 100);
-  const shotM = mk(TREE_V, TREE_F.replace(/o=vec4\(lit\(.*\),al\); }/, 'c*=vA.x*(leaf?.62+.38*clamp(N.y*.5+.6,0.,1.):.8); if(palm) c*=vec3(.56,.74,.80); al=step(.35,al); if(al<.5) discard; o=vec4(sqrt(c),1.); }'), { uTex: v(city.tex.trees), uWind: v(0) }, two), copy = mk(PASS_V, `precision highp float; uniform sampler2D uT; in vec2 vUv; out vec4 o; void main(){ o=texture(uT,vUv); }`, { uT: v(tmp.texture) }, { depthTest: false, depthWrite: false });
-  for (let k = 0; k < 8; k++) { const name = order[k < 7 ? k : order.indexOf('SM_Millettia_pinnata_01')], t = M.trees.find(q => q.name === name), H = t.height, w = Math.max(t.crown[3] + Math.abs(t.crown[0]), t.crown[5] + Math.abs(t.crown[2])) * 1.08, rad = Math.hypot(H / 2, w) * .5 + Math.max(H / 2, w) * .5; kinds.push(new T.Vector4(rad, H / 2, H, w));
-    const g = inst(city.geo(`t.${name}.1`, { position: 'p', aN: 'n', uv: 'u', aA: 'a' }), new Float32Array([0, 0, 0, 0, 1, 1, .5, k === 7 ? 1 : 0]), 8, [['iA', 4, 0], ['iB', 4, 4]]), s = new T.Scene(), o = new T.Mesh(g, shotM); o.frustumCulled = false; s.add(o);
-    await breath(renderer); for (let e = 0; e < 5; e++) { const a = (e + .14) * 21.5 * Math.PI / 180, d = Math.min(a, 1.565); shot.left = shot.bottom = -rad; shot.right = shot.top = rad; shot.position.set(0, H / 2 + Math.sin(d) * 50, Math.cos(d) * 50); shot.up.set(0, 1, 0); shot.lookAt(0, H / 2, 0); shot.updateMatrixWorld(); shot.updateProjectionMatrix(); renderer.setRenderTarget(tmp); renderer.clear(); renderer.render(s, shot); draw(copy, imp, k * 5 + e); } }
-  renderer.setRenderTarget(null); tmp.dispose(); shotM.dispose(); copy.dispose();
+  const shotM = mk(TREE_V, TREE_F.replace('gSnow=0.; ', '').replace(/o=vec4\(lit\(.*\),al\); }/, 'c*=vA.x*(leaf?.62+.38*clamp(N.y*.5+.6,0.,1.):.8); if(palm) c*=vec3(.56,.74,.80); al=step(.35,al); if(al<.5) discard; o=vec4(sqrt(c),1.); }'), { uTex: v(city.tex.trees), uWind: v(0), uGrow: v(1) }, two), copy = mk(PASS_V, `precision highp float; uniform sampler2D uT; in vec2 vUv; out vec4 o; void main(){ o=texture(uT,vUv); }`, { uT: v(tmp.texture) }, { depthTest: false, depthWrite: false });
+  // what stands in the pictures: a model for each season, only the palms have more than one
+  const geos = {}, stage = (name, sx, sy, flag, rnd) => { const own = name === 'fir', t = own ? FIR : M.trees.find(q => q.name === name), H = t.height * sy, w = Math.max(t.crown[3] + Math.abs(t.crown[0]), t.crown[5] + Math.abs(t.crown[2])) * 1.08 * sx, rad = Math.hypot(H / 2, w) * .5 + Math.max(H / 2, w) * .5;
+    const g = inst(geos[name] ??= own ? firGeo(1) : city.geo(`t.${name}.1`, { position: 'p', aN: 'n', uv: 'u', aA: 'a' }), new Float32Array([0, 0, 0, 0, sx, sy, rnd, flag]), 8, [['iA', 4, 0], ['iB', 4, 4]]), s = new T.Scene(), o = new T.Mesh(g, shotM); o.frustumCulled = false; s.add(o); return { s, H, rad, v: new T.Vector4(rad, H / 2, H, w) }; };
+  const stages = Array.from({ length: 8 }, (_, k) => { const name = order[k < 7 ? k : order.indexOf('SM_Millettia_pinnata_01')], q = SWAPS[name], r = [.5, .26, .17, .02, .33, .24, .42, .29][k]; return q ? [stage(name, 1, 1, 0, .5), stage(q[0], q[1], q[2], 0, r), stage('fir', q[3], q[4], 0, r)] : [stage(name, 1, 1, k === 7 ? 1 : 0, r)]; }), now = stages.map(() => 0);
+  const shoot = k => { const { s, H, rad } = stages[k][now[k]]; for (let e = 0; e < 5; e++) { const a = (e + .14) * 21.5 * Math.PI / 180, d = Math.min(a, 1.565); shot.left = shot.bottom = -rad; shot.right = shot.top = rad; shot.position.set(0, H / 2 + Math.sin(d) * 50, Math.cos(d) * 50); shot.up.set(0, 1, 0); shot.lookAt(0, H / 2, 0); shot.updateMatrixWorld(); shot.updateProjectionMatrix(); renderer.setRenderTarget(tmp); renderer.clear(); renderer.render(s, shot); imp.texture.generateMipmaps = e === 4; draw(copy, imp, k * 5 + e); } renderer.setRenderTarget(null); };
+  for (let k = 0; k < 8; k++) { kinds.push(stages[k][0].v.clone()); await breath(renderer); shoot(k); }
+  let left = 0, turn = 0;      // the pictures are taken again while the season changes, one tree a frame
+  const season = (s, moving) => { stages.forEach((q, k) => { if (q.length < 2) return; let i = 0; for (const j of [1, 2]) if (s.grow(j) > s.grow(i)) i = j; if (i !== now[k]) { now[k] = i; shoot(k); } kinds[k].copy(q[i].v).multiplyScalar(Math.max(s.grow(i), .001)); }); if (moving) left = 9; for (let n = lite ? 1 : 2; n > 0 && left > 0; n--, left--) { shoot(turn); turn = (turn + 1) % 8; } return left > 0; };
   const tp = ring.arr('t.p'), tk = ring.arr('t.k'), ts = ring.arr('t.s'), td = ring.arr('t.d'); let belt = 0; while (belt < td.length && td[belt] < (lite ? 25 : 45)) belt++;          // the nearest ones are real trees, see main.js
   const line = i => { const k = tk[i] & 15, s = ts[i] / 50; return [tp[i * 2] * .05, tp[i * 2 + 1] * .05, s, tk[i] > 15 ? 7 : k, rand(tp[i * 2], tp[i * 2 + 1]), 0]; }, n = td.length - belt, ti = new Float32Array(n * 6); for (let i = 0; i < n; i++) ti.set(line(belt + i), i * 6);
   const near = {}; for (let i = 0; i < belt; i++) { const s = ts[i] / 50; (near[order[tk[i] & 15]] ??= []).push(tp[i * 2] * .05, -.05, tp[i * 2 + 1] * .05, rand(i, 3) * 6.28, s, s, rand(i, 7), tk[i] > 15 ? 1 : 0); }
@@ -173,7 +182,7 @@ export async function buildRing(ring, { u, renderer, city, M, main, refl, ground
   const TA = [['iA', 4, 0], ['iB', 2, 4]], tu = { uImp: v(imp.texture), uKind: v(kinds), uCal: u.uCal = v(new T.Vector4(1.16, 1.14, 1.18, .35)), uSun2: u.uSun2 = v(1.04), uVis: u.uVis = v(.68) }, tg = inst(qd, ti, 6, TA); const tm = mk(TREE_IV, TREE_IF, { ...tu, uFlat: v(0) }, { ...two, alphaToCoverage: true }); put(tg, tm, [main, lite ? ground : refl], 2);
   const mine = lite ? put(inst(qd, new Float32Array(2048 * 6), 6, TA, true), tm, main, 2) : null; if (mine) mine.instanceCount = 0;      // tablets: the trees of the piece itself, when the camera is far
   const flat = mk('#define FLAT\n' + TREE_IV, TREE_DF, { ...tu, uFlat: v(1) }, two); put(tg, flat, shFar);
-  const row = (t, o) => [t.d[o], t.d[o + 2], t.d[o + 5], t.d[o + 7] > .5 ? 7 : order.indexOf(t.name), t.d[o + 6], 0], own = trees => { const a = []; for (const t of trees) for (let i = 0; i < t.n; i++) if (t.d[i * 8 + 5] * t.h > 2.5) a.push(...row(t, i * 8)); put(inst(qd, new Float32Array(a), 6, TA), flat, shFar); };       // the trees of the piece in the far shadow map
+  const row = (t, o) => { const d = t.src ?? t.d; return [d[o], d[o + 2], d[o + 5], d[o + 7] > .5 ? 7 : order.indexOf(t.name), d[o + 6], 0]; }, own = trees => { const a = []; for (const t of trees) for (let i = 0; i < t.n; i++) if (t.d[i * 8 + 5] * t.h > 2.5) a.push(...row(t, i * 8)); put(inst(qd, new Float32Array(a), 6, TA), flat, shFar); };       // the trees of the piece in the far shadow map
 
   const far = await buildFar({ mk, put, draw, renderer, main, lite, houses, trees: tg, win, tu, ground: G.texture, mask: ring.mask, HEAD, RING, PASS_V, HOUSE_V, HOUSE_F, TREE_IV, TREE_IF }); ring.mask.dispose();
 
@@ -189,5 +198,5 @@ export async function buildRing(ring, { u, renderer, city, M, main, refl, ground
   const cube = (x0, x1, y0, y1, z, t, k) => { const a = x0 * t, b = x1 * t; face([[a, y1, -z], [b, y1, -z], [b, y1, z], [a, y1, z]], [0, 1, 0], k); face([[x0, y0, z], [x1, y0, z], [b, y1, z], [a, y1, z]], [0, 0, 1], k); face([[x0, y0, -z], [x1, y0, -z], [b, y1, -z], [a, y1, -z]], [0, 0, -1], k); face([[x1, y0, -z], [x1, y0, z], [b, y1, z], [b, y1, -z]], [1, 0, 0], k); face([[x0, y0, -z], [x0, y0, z], [a, y1, z], [a, y1, -z]], [-1, 0, 0], k); };
   cube(-.5, .5, .14, .56, .47, 1, 0); cube(-.40, .24, .56, 1, .43, .82, 1); for (const s of [-1, 1]) { face([[.505, .30, s * .45], [.505, .30, s * .22], [.505, .46, s * .22], [.505, .46, s * .45]], [1, 0, 0], 2); face([[-.505, .32, s * .45], [-.505, .32, s * .25], [-.505, .46, s * .25], [-.505, .46, s * .45]], [-1, 0, 0], 3); }
   const bg = new T.BufferGeometry(); bg.setAttribute('position', new T.Float32BufferAttribute(cp, 4)); bg.setAttribute('aN', new T.Float32BufferAttribute(cn, 3)); bg.setIndex(ci); const cars = put(inst(bg, new Float32Array(160 * 12), 12, [['iA', 4, 0], ['iC', 4, 4], ['iD', 4, 8]], true), mk(CAR_V, CAR_F, {}, two), [main, refl]); cars.instanceCount = 0;
-  return { deck, far, near, spill, own, row, mine, cars, max: 160, tris: Math.round(tris), blocks: blocks.size, trees: n };
+  return { deck, far, near, spill, own, row, mine, season, cars, max: 160, tris: Math.round(tris), blocks: blocks.size, trees: n };
 }
