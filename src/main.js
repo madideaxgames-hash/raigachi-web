@@ -11,6 +11,7 @@ import { bakeSky } from './skylight.js';
 import { isLite, bakeNoise, parts } from './lite.js';
 import { loadRing, buildRing, ORBIT } from './ring.js';
 import { clearSite, buildTowers, AREA } from './towers.js';
+import { Around } from './around.js';
 
 const $ = id => document.getElementById(id), Q = new URLSearchParams(location.search), v = x => ({ value: x }), V3 = (...a) => new T.Vector3(...a);
 const canvas = $('c'), renderer = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false, depth: false });
@@ -26,13 +27,13 @@ const u = {
   uMask: v(city.tex.mask), uLampGrid: v(null), uLampData: v(null), uGrid: v(V3()), uFog: v(.0005), uWinGlow: v(1.9), uLit: v(.42), uWind: v(1), uMoonDir: v(V3(-.52, .60, .48).normalize()), uDisc: v(1), uInvVP: v(new T.Matrix4()),
   uSkyA: v(null), uSkyB: v(null), uAmb: v(V3(1.30, 1.05, .65)), uRefl: v(null), uReflMat: v(null), uReflOn: v(1), uRain: v(0), uWet: v(0), uCarOn: v(0), uNoise: v(null), uFbm: v(null), uShadowFar: v(null), uFarMat: v(new T.Matrix4()), uPool: v(null), uRing: v(0), uLampTop: v(100), uSiteAx: v(new T.Vector4(1, 0, 0, 1)), uSiteR: v([new T.Vector4(0, 1e5, 0, 0), new T.Vector4(0, 1e5, 0, 0)]),
 };
-const around = await ringData; if (around) { u.uRing.value = around.meta.r; Object.assign(M, { lanes: around.meta.lanes, junctions: around.meta.junctions }); }
+const town = await ringData; if (town) { u.uRing.value = town.meta.r; Object.assign(M, { lanes: town.meta.lanes, junctions: town.meta.junctions }); }
 const pipe = new Pipeline(renderer, u, lite), mat = makeMaterials(u, lite), look = {}; if (lite) bakeNoise(renderer, u);
 u.uRefl.value = pipe.refl.texture; u.uReflMat.value = pipe.reflMat;
 const edge = (x, z) => { const a = (x - nw[0]) * E[0] + (z - nw[1]) * E[1], b = (x - nw[0]) * S[0] + (z - nw[1]) * S[1]; return Math.min(a, W - a, b, H - b); };
-const main = new T.Scene(), refl = new T.Scene(), shSt = new T.Scene(), shDy = new T.Scene(), shFar = new T.Scene();
+const main = new T.Scene(), refl = new T.Scene(), shSt = new T.Scene(), shDy = new T.Scene(), shFar = new T.Scene(), around = Q.get('towers') === '0' ? null : new Around(renderer, lite), under = around?.ground;       // under: the ground for the mirror of the towers' glass
 for (const s of [main, refl, shSt, shDy, shFar]) s.matrixWorldAutoUpdate = false;
-const add = (g, m, scenes, order = 0) => { for (const s of [scenes].flat()) { const o = new T.Mesh(g, m); o.frustumCulled = false; o.renderOrder = order; o.matrixAutoUpdate = false; s.add(o); } return g; };
+const add = (g, m, scenes, order = 0) => { for (const s of [scenes].flat()) { if (!s) continue; const o = new T.Mesh(g, m); o.frustumCulled = false; o.renderOrder = order; o.matrixAutoUpdate = false; s.add(o); } return g; };
 
 // instances: one interleaved buffer; attributes by [name, size, offset]
 function inst(geo, data, stride, attrs, dynamic) {
@@ -41,7 +42,7 @@ function inst(geo, data, stride, attrs, dynamic) {
   for (const [n, s, o] of attrs) g.setAttribute(n, new T.InterleavedBufferAttribute(b, s, o)); g.instanceCount = data.length / stride; g.userData.b = b; return g;
 }
 const quad = new T.BufferGeometry(); quad.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
-const ring = around && buildRing(around, { u, renderer, city, M, main, refl, shSt, shFar, lite, inst, quad, mat });        // everything around the piece
+const ring = town && buildRing(town, { u, renderer, city, M, main, refl, ground: under ?? new T.Scene(), shSt, shFar, lite, inst, quad, mat });        // everything around the piece
 const upload = (g, n) => { const b = g.userData.b; g.instanceCount = n; g.userData.parts?.forEach(p => { if (p) p.instanceCount = n; }); b.clearUpdateRanges(); if (n) { b.addUpdateRange(0, n * b.stride); b.needsUpdate = true; } };
 
 // houses -------------------------------------------------------------------------------------------------------------
@@ -69,20 +70,20 @@ function houseLod(cam) {
 // ground, roads, pond ------------------------------------------------------------------------------------------------
 const up = g => { g = g.index ? g : g; g.computeVertexNormals(); const n = g.attributes.normal; for (let i = 0; i < n.count; i++) if (n.getY(i) < -.01) n.setXYZ(i, -n.getX(i), -n.getY(i), -n.getZ(i)); return g; };
 const ground = mat.ground({ uGroundTex: v(city.tex.ground) });
-for (const k of ['land', 'bank']) add(up(city.geo(k, { position: 'p' })), ground, main);
+for (const k of ['land', 'bank']) add(up(city.geo(k, { position: 'p' })), ground, [main, under]);
 if (!ring) { const D = 7.2, c = [[0, 0], [W, 0], [W, H], [0, H]].map(([a, b]) => [nw[0] + E[0] * a + S[0] * b, nw[1] + E[1] * a + S[1] * b]), p = [];   // the cut sides and the bottom
   for (let i = 0; i < 4; i++) { const a = c[i], b = c[(i + 1) % 4], N = 60; for (let k = 0; k < N; k++) { const f = t => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], q = f(k / N), r = f((k + 1) / N); p.push(q[0], -.02, q[1], r[0], -.02, r[1], q[0], -D, q[1], r[0], -.02, r[1], r[0], -D, r[1], q[0], -D, q[1]); } }
   for (const i of [0, 1, 2, 0, 2, 3]) p.push(c[i][0], -D, c[i][1]);
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.computeVertexNormals();
   const P = g.attributes.position, n = g.attributes.normal; for (let i = 0; i < n.count; i++) if (n.getX(i) * P.getX(i) + n.getZ(i) * P.getZ(i) < 0) n.setXYZ(i, -n.getX(i), -n.getY(i), -n.getZ(i));
   add(g, ground, main); }
-{ const g = city.geo('road', { position: 'p', aN: 'n', uv: 'u', aR: 'r' }); add(g, mat.road, main);
+{ const g = city.geo('road', { position: 'p', aN: 'n', uv: 'u', aR: 'r' }); add(g, mat.road, [main, under]);
   // the road pieces meet without shared points; slightly larger copies just below close the hairlines between them
   const I = g.index.array, P = g.attributes.position, N = g.attributes.aN, U = g.attributes.uv, R = g.attributes.aR, p = [], n = [], uv = [], r = [];
   for (let i = 0; i < I.length; i += 3) { const k = N.getW(I[i]); if (k !== 0 && k !== 4 && k !== 5 && k !== 6) continue; let x = 0, z = 0; for (let j = 0; j < 3; j++) { x += P.getX(I[i + j]) / 3; z += P.getZ(I[i + j]) / 3; }
     for (let j = 0; j < 3; j++) { const q = I[i + j], a = P.getX(q) - x, b = P.getZ(q) - z, l = Math.hypot(a, b) || 1, s = 1 + .04 / l; p.push(x + a * s, P.getY(q) - .012, z + b * s); n.push(0, 127, 0, k); uv.push(U.getX(q), U.getY(q)); r.push(R.getX(q), R.getY(q)); } }
-  const f = new T.BufferGeometry(); f.setAttribute('position', new T.Float32BufferAttribute(p, 3)); f.setAttribute('aN', new T.BufferAttribute(new Int8Array(n), 4)); f.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); f.setAttribute('aR', new T.Float32BufferAttribute(r, 2)); add(f, mat.road, main); }
-add(city.geo('water', { position: 'p' }), mat.water({}), main);
+  const f = new T.BufferGeometry(); f.setAttribute('position', new T.Float32BufferAttribute(p, 3)); f.setAttribute('aN', new T.BufferAttribute(new Int8Array(n), 4)); f.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); f.setAttribute('aR', new T.Float32BufferAttribute(r, 2)); add(f, mat.road, [main, under]); }
+add(city.geo('water', { position: 'p' }), mat.water({}), [main, under]);
 
 // trees --------------------------------------------------------------------------------------------------------------
 const treeU = { uTex: v(city.tex.trees) }, treeM = mat.tree(treeU), treeD = mat.depth.tree(treeU), TA = [['iA', 4, 0], ['iB', 4, 4]], GM = { position: 'p', aN: 'n', uv: 'u', aA: 'a' };
@@ -115,7 +116,7 @@ const fwd = V3(); function grassPlace(cam) { cam.getWorldDirection(fwd); const y
   add(b2, m, main); add(b1, m, refl); add(b1, d, [shSt, shFar]); const G = { position: 'p', aN: 'n', aC: 'c' }; add(city.geo('tower.glass', G), mat.tglass(tu), [main, refl]); add(city.geo('tower.pool', G), mat.pool(tu), main); }
 
 // the client's towers ---------------------------------------------------------------------------------------------------
-const towers = site && buildTowers({ u, mat, main, refl, shSt, shFar, lite, inst }), tops = towers ? towers.towers.map(t => V3(t.x, t.top + 10, t.z)) : [];
+const towers = site && buildTowers({ u, mat, main, refl, ground: under, around, shSt, shFar, lite, inst }), tops = towers ? towers.towers.map(t => V3(t.x, t.top + 10, t.z)) : [];
 
 // street lamps, lights over doors ------------------------------------------------------------------------------------
 const lights = [], PA = [['iA', 4, 0], ['iS', 3, 4], ['iId', 1, 7], ['iC', 4, 8]];
@@ -139,10 +140,11 @@ if (site) lights.push(...site.lights); if (ring) lights.push(...ring.spill); { c
 // signals, cars, people ----------------------------------------------------------------------------------------------
 const tr = new Traffic(M, edge, ring ? (x, z) => 915 - Math.hypot(x, z) : edge), phases = new Float32Array(32), sigM = mat.signal({ uPhase: v(phases) }), sigId = (j, g) => { const q = tr.J.get(j); return q ? Math.min(q.i * 3 + Math.max(g, 0), 31) : 31; };
 for (const s of M.signals) { const src = city.arr(`s.${s.name}.inst`), d = new Float32Array(s.n * 12); for (let i = 0; i < s.n; i++) { d.set(src.subarray(i * 11, i * 11 + 11), i * 12); d[i * 12 + 7] = sigId(...s.who[i]); } const g = inst(city.geo(`s.${s.name}`), d, 12, PA); add(g, sigM, [main, refl]); add(g, mat.depth.prop, shSt); }
-const MAXC = ring ? 44 : 26, farCar = 220, CA = [['iA', 4, 0], ['iC', 4, 4]], carTex = v(city.tex.cars), cars = M.cars.map((c, i) => { const g = inst(city.geo(`c.${c.name}${lite ? '.1' : ''}`, { position: 'p', aN: 'n', uv: 'u' }), new Float32Array(MAXC * 8), 8, CA, true); add(g, mat.car({ uTex: carTex, uBox: v(new T.Vector4(c.x[0], c.x[1], c.w / 2, c.h)) }), [main, refl]); add(g, mat.depth.car, shDy); return g; });
+const still = refl.children.length, MAXC = ring ? 44 : 26, farCar = 220, CA = [['iA', 4, 0], ['iC', 4, 4]], carTex = v(city.tex.cars), cars = M.cars.map((c, i) => { const g = inst(city.geo(`c.${c.name}${lite ? '.1' : ''}`, { position: 'p', aN: 'n', uv: 'u' }), new Float32Array(MAXC * 8), 8, CA, true); add(g, mat.car({ uTex: carTex, uBox: v(new T.Vector4(c.x[0], c.x[1], c.w / 2, c.h)) }), [main, refl]); add(g, mat.depth.car, shDy); return g; });
 const bq = new T.BufferGeometry(); bq.setAttribute('position', new T.Float32BufferAttribute([0, 0, -1, 0, 0, 1, 1, 0, 1, 0, 0, -1, 1, 0, 1, 1, 0, -1], 3)); const beams = inst(bq, new Float32Array(140 * 8), 8, CA, true); add(beams, mat.beam, main, 15);
 tr.fill(Q.has('cars') ? +Q.get('cars') : ring ? 90 : 24); tr.crowd(Q.has('people') ? +Q.get('people') : 110);
 const folk = new People({ city, M, mat, inst, add, upload, scenes: { main, refl, shDy }, list: tr.people, lite });
+const movers = refl.children.slice(still).map(o => o.geometry); if (ring) movers.push(ring.cars);        // the photographs for the glass are taken without them
 function moveAll(dt) {
   const n = Math.min(Math.ceil(dt / .05), 4); for (let i = 0; i < n; i++) tr.step(dt / n);
   for (const j of tr.J.values()) j.groups.forEach((_, g) => { const k = sigId(j.id, g); if (k < 31) phases[k] = tr.phase(j, g); });
@@ -215,12 +217,16 @@ function shadows(force) {
 
 // tablets: the mirror gets only what it can show; a dry one is the pond, and low things far from it stay below the edge
 let tick = 0, shMoved = false, mirrored = null; const fr2 = new T.Frustum(), pondC = V3(-19, 0, -91), pondP = lite ? city.arr('water.p') : null, pv = new T.Vector4();
-function mirrorOnly(c, wet) {
-  fr2.setFromProjectionMatrix(pm.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse)); const far = Math.hypot(cam.position.x - pondC.x, cam.position.z - pondC.z) + 52, low = wet ? 0 : cam.position.y / far;
-  const seen = (x, z, r, h) => { sph.center.set(x, h * .5, z); sph.radius = r + h * .5; return fr2.intersectsSphere(sph) && h > (Math.hypot(x - pondC.x, z - pondC.z) - 52 - r) * low; };
+function mirrorFill(seen) {
   const on = hs.map(h => seen(h.c.x, h.c.z, h.r, 18));
   for (const m of mods) { if (!m.m2) continue; let n = 0; for (const [, h, s, k] of m.r) if (on[h]) { m.m2.userData.b.array.set(HI.subarray(s * 18, (s + k) * 18), n * 18); n += k; } upload(m.m2, n); }
   for (const t of trees) { let n = 0; for (let i = 0; i < t.n; i++) { const o = i * 8, r = t.r * t.d[o + 5]; if (seen(t.d[o], t.d[o + 2], r * .6, r)) t.mir.userData.b.array.set(t.d.subarray(o, o + 8), n++ * 8); } upload(t.mir, n); }
+}
+function mirrorAll(c) { fr2.setFromProjectionMatrix(pm.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse)); mirrorFill((x, z, r, h) => { sph.center.set(x, h * .5, z); sph.radius = r + h * .5; return fr2.intersectsSphere(sph); }); }
+function mirrorOnly(c, wet) {
+  fr2.setFromProjectionMatrix(pm.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse)); const far = Math.hypot(cam.position.x - pondC.x, cam.position.z - pondC.z) + 52, low = wet ? 0 : cam.position.y / far;
+  const seen = (x, z, r, h) => { sph.center.set(x, h * .5, z); sph.radius = r + h * .5; return fr2.intersectsSphere(sph) && h > (Math.hypot(x - pondC.x, z - pondC.z) - 52 - r) * low; };
+  mirrorFill(seen);
   const R = pipe.refl, W2 = R.width, H2 = R.height; let a = 1, b = 1, x = 0, y = 0; if (wet) a = b = 0, x = y = 1;
   else for (let i = 0; i < pondP.length; i += 3) { pv.set(pondP[i], pondP[i + 1], pondP[i + 2], 1).applyMatrix4(pipe.reflMat); if (pv.w < .5) { a = b = 0; x = y = 1; break; } const p = pv.x / pv.w, q = pv.y / pv.w; a = Math.min(a, p); x = Math.max(x, p); b = Math.min(b, q); y = Math.max(y, q); }
   a = Math.max(Math.floor((a - .05) * W2), 0); b = Math.max(Math.floor((b - .08) * H2), 0); R.scissorTest = true; R.scissor.set(a, b, Math.max(Math.min(Math.ceil((x + .05) * W2), W2) - a, 1), Math.max(Math.min(Math.ceil((y + .08) * H2), H2) - b, 1));
@@ -231,10 +237,13 @@ let scale = Math.min(devicePixelRatio, +(Q.get('dpr') ?? 1.5)), last = performan
 function size() { const w = Math.max(innerWidth, 2), h = Math.max(innerHeight, 2); renderer.setPixelRatio(scale); renderer.setSize(w, h, false); cam.aspect = w / h; cam.fov = w < h ? 46 : 32; cam.updateProjectionMatrix(); pipe.resize(Math.floor(w * scale), Math.floor(h * scale)); glass(); }
 function glass() { const c = $('tag').getBoundingClientRect(), r = $('bar').getBoundingClientRect(), k = pipe.size.x / Math.max(innerWidth, 2), g = pipe.pOut.u; g.uG.value[0].set((r.left + r.width / 2) * k, pipe.size.y - (r.top + r.height / 2) * k, r.width / 2 * k, r.height / 2 * k); g.uG.value[1].set((c.left + c.width / 2) * k, pipe.size.y - (c.top + c.height / 2) * k, c.width / 2 * k, c.height / 2 * k); g.uGk.value = k; const s = slider.getBoundingClientRect(); g.uGt.value.set((s.left + 2) * k, (s.right - 2) * k, pipe.size.y - (s.top + s.height / 2) * k); }      // the panel is drawn by the engine, see pipeline.js
 addEventListener('resize', size); { const o = new ResizeObserver(glass); o.observe($('bar')); o.observe(tag); } size(); applyTime(time);
+if (around) around.bind({ refl, u, movers, towers: towers.mirrored, onCamera: c => pipe.onCamera(c), fill: lite ? mirrorAll : null });
+let rose = false; function glassStep() { const s = u.uSunDir.value, done = rose && !towers.moving; rose = towers.moving; around.step([s.x, s.y, s.z, u.uNight.value, u.uRain.value * .2, u.uLampOn.value], done, 2 * Math.tan(cam.fov * Math.PI / 360) / pipe.size.y); }
 function frame(dt) {
   u.uTime.value += dt; if (play) applyTime(time + dt * .55); if (glide) { glide.k = Math.min(glide.k + dt / 2.6, 1); const k = glide.k, s = k * k * (3 - 2 * k); applyTime(glide.a + glide.d * s); if (k >= 1) glide = null; }
   flyStep(dt); tagStep(dt); const t = ctl.target; t.x = Math.min(Math.max(t.x, -200), 200); t.z = Math.min(Math.max(t.z, -160), 160); t.y = Math.min(Math.max(t.y, 0), towers ? 90 : 40); if (ring) ctl.maxDistance = ORBIT - Math.hypot(t.x, t.z); ctl.update(dt); if (cam.position.y < 1.2) cam.position.y = 1.2; cam.updateMatrixWorld();
   renderer.info.reset(); moveAll(dt); rainStep(dt); houseLod(cam); treeLod(cam); grassPlace(cam); towers?.step(dt); shadows(towers && (towers.moving || shMoved) && (!lite || tick % 3 === 0) && (shMoved = towers.moving, true)); if (towers?.moving) shMoved = true; tick++; if (!lite || tick & 1) pipe.drawShadow(shDy, pipe.shadowDyn);      // tablets: moving shadows and the mirror take turns
+  if (around) glassStep();
   const wet = u.uWet.value > .004, pond = pipe.reflect && (wet || fr.intersectsSphere(pondBox)); u.uReflOn.value = pond ? 1 : 0; if (pond && !(lite && mirrored === wet && (tick & 1 || ring && wet && cam.position.y > 80 && tick & 2))) { mirrored = wet; pipe.drawReflection(refl, cam, wet ? 0 : -.55, lite && (c => mirrorOnly(c, wet))); }     // on a wet day the mirror is the ground
   pipe.render(main, cam, look);
 }
@@ -246,7 +255,7 @@ function loop(now) {
 const jobs = [], view = (p, t) => { stopSpin(); cam.position.set(...p); ctl.target.set(...t); ctl.update(); };
 if (Q.get('cam')) { const a = Q.get('cam').split(',').map(Number); view(a.slice(0, 3), a.slice(3, 6)); }
 const t1 = performance.now(); u.uReflOn.value = 1; bakeSky(renderer, { scene: shSt, isTree: o => o.material === treeD, nw, E, S, W, H, picture: city.tex.ground, u });
-for (const [s, rt] of [[main, pipe.main], [refl, pipe.refl], [shSt, pipe.shadow], [shDy, pipe.shadowDyn], [shFar, pipe.shadowFar]]) renderer.setRenderTarget(rt), jobs.push(renderer.compileAsync(s, cam));     // the driver builds the shaders side by side
+for (const [s, rt] of [[main, pipe.main], [refl, pipe.refl], [shSt, pipe.shadow], [shDy, pipe.shadowDyn], [shFar, pipe.shadowFar], ...around ? [[around.scene, around.twin], [around.ground, around.tmp]] : []]) renderer.setRenderTarget(rt), jobs.push(renderer.compileAsync(s, cam));     // the driver builds the shaders side by side
 await Promise.all(jobs); const t2 = performance.now(); frame(.016); const t3 = performance.now(); $('pro').style.width = '100%'; $('load').classList.add('off'); requestAnimationFrame(loop);
 // for checks from the console: NSC.time(20), NSC.view([x,y,z],[x,y,z]), await NSC.bench()
-window.NSC = { ring, towers, site, choose: (t, f, m) => choose(t ? { t: t - 1, f: f - 1 } : null, m), set tree(x) { nearTree = x; for (const t of trees) t.lod.fill(-2); }, trees, load: { data: t1 - t0 | 0, shaders: t2 - t1 | 0, first: t3 - t2 | 0 }, rain(r, now) { setRain(!!r); if (now) { rainK = wetK = r ? .999 : .001; } }, u, scene: main, mat, cam, ctl, pipe, look, tr, renderer, lights, M, frame, time: applyTime, view, set near(x) { nearHouse = x; }, get fps() { return fps; }, lite, bench(n = 40) { const gl = renderer.getContext(), px = new Uint8Array(4), done = () => { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); }; frame(.016); done(); const a = performance.now(); for (let i = 0; i < n; i++) frame(.016); done(); return { ms: +((performance.now() - a) / n).toFixed(2), tris: renderer.info.render.triangles, calls: renderer.info.render.calls, size: [pipe.size.x, pipe.size.y] }; } };
+window.NSC = { ring, towers, around, site, choose: (t, f, m) => choose(t ? { t: t - 1, f: f - 1 } : null, m), set tree(x) { nearTree = x; for (const t of trees) t.lod.fill(-2); }, trees, load: { data: t1 - t0 | 0, shaders: t2 - t1 | 0, first: t3 - t2 | 0 }, rain(r, now) { setRain(!!r); if (now) { rainK = wetK = r ? .999 : .001; } }, u, scene: main, mat, cam, ctl, pipe, look, tr, renderer, lights, M, frame, time: applyTime, view, set near(x) { nearHouse = x; }, get fps() { return fps; }, lite, bench(n = 40) { const gl = renderer.getContext(), px = new Uint8Array(4), done = () => { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); }; frame(.016); done(); const a = performance.now(); for (let i = 0; i < n; i++) frame(.016); done(); return { ms: +((performance.now() - a) / n).toFixed(2), tris: renderer.info.render.triangles, calls: renderer.info.render.calls, size: [pipe.size.x, pipe.size.y] }; } };

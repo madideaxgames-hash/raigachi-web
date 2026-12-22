@@ -5,6 +5,13 @@ const TYPES = { f32: Float32Array, u32: Uint32Array, u16: Uint16Array, i8: Int8A
 // tools/web_site.py packs the .bin files with gzip (the first bytes tell); a server may also have unpacked them already
 export const unpack = async a => a[0] === 0x1f && a[1] === 0x8b ? new Uint8Array(await new Response(new Blob([a]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()) : a;
 
+// palms: the stalk of a frond was packed as one leaf too, a flat striped sheet 4-8 m long across the crown; the real leaves are all of one length
+function noStalks(g) {
+  const P = g.attributes.position, A = g.attributes.aA, I = g.index.array, len = [], d = (i, j) => Math.hypot(P.getX(i) - P.getX(j), P.getY(i) - P.getY(j), P.getZ(i) - P.getZ(j));
+  for (let t = 0; t < I.length; t += 3) len.push(A.getZ(I[t]) < .5 ? 0 : Math.max(d(I[t], I[t + 1]), d(I[t + 1], I[t + 2]), d(I[t + 2], I[t])));
+  const s = len.filter(x => x).sort((a, b) => a - b), top = s[s.length >> 1] * 1.9; len.forEach((l, t) => { if (l > top) I[t * 3 + 1] = I[t * 3 + 2] = I[t * 3]; });
+}
+
 export async function loadCity(name, onProgress, lite) {
   const base = new URL('../assets/', import.meta.url);
   const meta = await (await fetch(new URL(name + '.json', base))).json();
@@ -19,6 +26,7 @@ export async function loadCity(name, onProgress, lite) {
     const g = new G();
     for (const [a, s] of Object.entries(map)) { const v = meta.views[`${k}.${s}`]; if (v) g.setAttribute(a, new T.BufferAttribute(arr(`${k}.${s}`), v[3], a === 'aA' || a === 'aW' || a === 'aC' && v[0] === 'u8')); }
     if (has(k + '.i')) g.setIndex(new T.BufferAttribute(arr(k + '.i'), 1));
+    if (/^t\..*(Cocos|Roystonea)/.test(k)) noStalks(g);
     return g;
   };
   const bitmap = async f => createImageBitmap(await (await fetch(new URL(f, base))).blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
