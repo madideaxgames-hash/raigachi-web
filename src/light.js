@@ -1,0 +1,29 @@
+// Time of day -> sun or moon, sky, ambient light, exposure. Colours are linear.
+const lerp = (a, b, k) => a + (b - a) * k, sm = (a, b, x) => { const t = Math.min(Math.max((x - a) / (b - a), 0), 1); return t * t * (3 - 2 * t); };
+// by the height of the sun: [height, zenith, horizon, glow at the sun, below the horizon, bounce from the ground, exposure]
+const K = [
+  [-.22, [.0120, .0215, .058], [.040, .058, .118], [0, 0, 0], [.0085, .0130, .0300], [.0095, .0105, .0140], 2.05],
+  [-.10, [.040, .072, .215], [.300, .190, .270], [.36, .13, .07], [.085, .075, .135], [.018, .018, .024], 1.62],
+  [-.01, [.120, .180, .460], [.820, .370, .290], [1.3, .44, .13], [.215, .150, .215], [.070, .056, .050], 1.30],
+  [.14, [.235, .345, .700], [1.02, .560, .345], [1.5, .60, .18], [.40, .265, .270], [.150, .115, .082], 1.34],
+  [.42, [.250, .540, 1.18], [1.12, 1.30, 1.52], [.45, .36, .24], [1.10, 1.44, 2.45], [.170, .150, .105], .77],
+  [1.0, [.220, .510, 1.20], [1.10, 1.32, 1.62], [.32, .30, .25], [1.14, 1.52, 2.60], [.190, .170, .120], .75],
+];
+const SUN = [[-.05, [0, 0, 0]], [.0, [1.2, .36, .10]], [.08, [3.3, 1.50, .55]], [.22, [4.2, 2.75, 1.55]], [.5, [4.3, 3.55, 2.65]], [1, [4.4, 3.85, 3.10]]];
+const pick = (T, e, i) => { let k = 0; while (k < T.length - 2 && e > T[k + 1][0]) k++; const a = T[k], b = T[k + 1], t = Math.min(Math.max((e - a[0]) / (b[0] - a[0]), 0), 1); return Array.isArray(a[i]) ? a[i].map((v, j) => lerp(v, b[i][j], t)) : lerp(a[i], b[i], t); };
+
+export function setTime(t, u, look, rain = 0) {
+  const h = (t - 6) / 12 * Math.PI, d = [Math.cos(h), Math.sin(h) * .86, Math.sin(h) * .51 + .12], n = Math.hypot(...d), e = d[1] / n;
+  const v = i => pick(K, e, i), night = sm(.0, -.16, e);
+  u.uZenith.value.set(...v(1)); u.uHorizon.value.set(...v(2)); u.uGlow.value.set(...v(3)); u.uVoid.value.set(...v(4)); u.uBounce.value.set(...v(5));
+  if (e > -.05) { u.uSunDir.value.set(d[0] / n, Math.max(e, .035), d[2] / n).normalize(); u.uSunCol.value.set(...pick(SUN, e, 1)); }
+  else { const k = sm(-.05, -.17, e); u.uSunDir.value.copy(u.uMoonDir.value); u.uSunCol.value.set(.165 * k, .235 * k, .400 * k); }
+  u.uDisc.value = e > -.05 ? 1 : 0; u.uNight.value = night; u.uLampOn.value = sm(.10, -.02, e);
+  u.uFog.value = lerp(.00009, .00022, sm(.5, .1, e));
+  if (rain > .001) {                                                 // low grey clouds: no sun, an even light
+    const day = 1 - night, grey = (q, c, m) => { const l = q.x * .25 + q.y * .6 + q.z * .15; q.lerp(q.clone().set(c[0] * l * m, c[1] * l * m, c[2] * l * m), rain * .88); };
+    const nc = (d, n) => d.map((x, i) => lerp(n[i], x, day)); grey(u.uZenith.value, nc([.86, 1, 1.13], [.80, 1, 1.50]), lerp(4.4, .92, day)); grey(u.uHorizon.value, nc([.90, 1, 1.09], [.92, 1, 1.38]), lerp(2.1, .62, day)); grey(u.uVoid.value, nc([.90, 1, 1.08], [.95, 1, 1.35]), lerp(1.5, .62, day)); grey(u.uBounce.value, [.95, 1, 1], lerp(1.9, .9, day));
+    u.uSunCol.value.multiplyScalar(1 - rain * .94); u.uGlow.value.multiplyScalar(1 - rain * .95); u.uFog.value *= 1 + rain * lerp(1.6, 3.2, day); }
+  u.uCarOn.value = Math.max(u.uLampOn.value, rain * .75);
+  look.exposure = v(6) * (1 + rain * .10); look.bloom = lerp(.035, .10, night); look.threshold = lerp(3.4, .75, night); look.ao = lerp(1, .85, night); look.saturation = lerp(1.04, 1.12, night); look.contrast = lerp(.10, .10, night); look.sharp = lerp(.35, .15, night); look.saturation *= 1 - .08 * rain;
+}

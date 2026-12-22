@@ -1,0 +1,182 @@
+// Shader code shared by every material: noise, sky, sun shadow, street lamps, fog.
+export const NOISE = `
+float h1(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
+#if defined(LITE)&&!defined(NOTEX)
+// tablets: the same noise from pictures made once at the start (lite.js)
+uniform mediump sampler2D uNoise, uFbm;
+float vn(vec2 p){ vec2 i=floor(p),f=p-i; f=f*f*(3.-2.*f); return textureLod(uNoise,(mod(i,256.)+f+.5)/256.,0.).r; }
+#ifdef VERT
+float fbm(vec2 p){ return textureLod(uFbm,p/64.,0.).r; }
+float fbm3(vec2 p){ return textureLod(uFbm,p/64.+.37,0.).g; }
+#else
+float fbm(vec2 p){ return texture(uFbm,p/64.,-.5).r; }
+float fbm3(vec2 p){ return texture(uFbm,p/64.+.37,-.5).g; }
+#endif
+vec3 cell(vec2 x){ vec2 ip=mod(floor(x),256.),fp=fract(x); float f1=8.,f2=8.,id=0.;
+  for(int j=-1;j<=1;j++) for(int i=-1;i<=1;i++){ vec2 g=vec2(i,j); vec3 h=textureLod(uNoise,(ip+g+.5)/256.,0.).gba;
+    vec2 e=g+h.xy-fp; float d=dot(e,e); if(d<f1){ f2=f1; f1=d; id=h.z;} else if(d<f2) f2=d; }
+  return vec3(sqrt(f1),sqrt(f2),id); }
+#else
+float vn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
+  return mix(mix(h1(i),h1(i+vec2(1,0)),f.x),mix(h1(i+vec2(0,1)),h1(i+vec2(1,1)),f.x),f.y); }
+float fbm(vec2 p){ float s=0.,a=.5; for(int k=0;k<5;k++){ s+=a*vn(p); p=p*2.03+17.1; a*=.5; } return s; }
+float fbm3(vec2 p){ float s=0.,a=.5; for(int k=0;k<3;k++){ s+=a*vn(p); p=p*2.03+17.1; a*=.5; } return s; }
+vec3 cell(vec2 x){ vec2 ip=floor(x),fp=fract(x); float f1=8.,f2=8.,id=0.;
+  for(int j=-1;j<=1;j++) for(int i=-1;i<=1;i++){ vec2 g=vec2(i,j); vec2 o=vec2(h1(ip+g),h1(ip+g+19.19));
+    float d=length(g+o-fp); if(d<f1){ f2=f1; f1=d; id=h1(ip+g+7.7);} else if(d<f2) f2=d; }
+  return vec3(f1,f2,id); }
+#endif
+`;
+
+export const HEAD = `
+precision highp float; precision highp int; precision highp sampler2D; precision highp sampler2DArray; precision highp sampler2DShadow; precision highp sampler3D;
+uniform mat4 modelMatrix, viewMatrix, projectionMatrix; uniform vec3 cameraPosition;
+uniform float uTime, uNight, uLampOn, uRain, uWet, uCarOn; uniform vec3 uOrigin;   // uOrigin: x east, y north of the tile middle, metres
+
+// web metres -> Unreal centimetres (x east, y south, z up): the same random numbers as in the editor's materials
+vec3 ue(vec3 p){ return vec3(p.x+uOrigin.x, p.z-uOrigin.y, p.y)*100.; }
+// the site of the towers (towers.js): two rectangles along the road, without grass
+uniform vec4 uSiteAx, uSiteR[2]; float inSite(vec2 p){ vec2 q=vec2(dot(p,uSiteAx.xy),dot(p,uSiteAx.zw)); return max(step(abs(q.x-uSiteR[0].x),uSiteR[0].z)*step(abs(q.y-uSiteR[0].y),uSiteR[0].w),step(abs(q.x-uSiteR[1].x),uSiteR[1].z)*step(abs(q.y-uSiteR[1].y),uSiteR[1].w)); }
+vec3 qrot(vec4 q, vec3 v){ return v+2.*cross(q.xyz,cross(q.xyz,v)+q.w*v); }
+`;
+
+export const LIGHT = NOISE + `
+uniform vec3 uSunDir, uSunCol, uZenith, uHorizon, uBounce, uVoid, uGlow; uniform vec4 uTile, uTileAxis;
+uniform sampler2DShadow uShadow, uShadowDyn, uShadowFar; uniform mat4 uShadowMat, uFarMat; uniform vec2 uShadowPx; uniform sampler2D uPool; uniform float uRing;   // uRing: metres to the edge of the surroundings, 0 = none
+uniform sampler2D uMask, uLampGrid, uLampData, uRefl; uniform mat4 uReflMat; uniform float uReflOn; uniform vec3 uGrid; uniform float uFog, uWinGlow, uLit, uLampTop;
+
+vec2 tileUV(vec3 p){ vec2 q=p.xz-uTile.xy; return vec2(dot(q,uTileAxis.xy)/uTile.z, dot(q,uTileAxis.zw)/uTile.w); }
+vec3 skyCol(vec3 d){
+  float y=d.y; float t=pow(clamp(1.-max(y,0.),0.,1.),3.2);
+  vec3 c=mix(uZenith,uHorizon,t);
+  c=mix(c,uVoid,smoothstep(.02,-.35,y));
+  float s=max(dot(d,uSunDir),0.);
+  c+=uGlow*(pow(s,6.)*.35+pow(s,48.)*.8)*smoothstep(-.25,.05,y);
+  return c; }
+// around the piece (ring.js): one coarse shadow map for everything, a picture of the light under the street lamps
+float farShadow(vec3 P, vec3 N){ if(uRing<=0.) return 1.; vec3 q=(uFarMat*vec4(P+N*.8+uSunDir*.6,1.)).xyz; q.z-=.0002; return texture(uShadowFar,q); }
+vec3 poolLight(vec3 P, vec3 N){ if(uLampOn<.004||uRing<=0.) return vec3(0); vec3 e=textureLod(uPool,(P.xz+N.xz*1.6)/2048.+.5,0.).rgb; return e*e*3.*mix(.55*(1.-smoothstep(4.,9.5,P.y)),1.,max(N.y,0.))*(1.-smoothstep(7.,11.,P.y))*uLampOn; }
+#if !defined(VERT)||defined(VLIT)
+uniform sampler3D uSkyA, uSkyB; uniform vec3 uAmb;   // uAmb: sky, light from the neighbours, their colour
+// how much sky a point with this normal sees; b: colour of what covers the rest (baked in skylight.js)
+float skyVis(vec3 P, vec3 N, out vec3 b){ vec3 q=P+N*1.15; float k=pow(clamp((q.y-.35)/59.65,0.,1.),1./1.7); vec3 t=vec3(clamp(tileUV(q),0.,1.),(k*13.+.5)/14.);
+  vec4 B=texture(uSkyB,t), A=texture(uSkyA,t); float w=smoothstep(.0,.12,B.a); if(uRing>0.){ vec2 e=abs(tileUV(q)-.5); w*=1.-smoothstep(.497,.503,max(e.x,e.y)); } A=mix(vec4(.35,0.,.35,0.),A/max(B.a,.03),w); b=mix(vec3(.18,.16,.13),B.rgb/max(B.a,.03),w); return clamp(A.x+dot(A.yzw,N),0.,1.); }
+float sunShadow(vec3 P, vec3 N){
+  float nl=clamp(dot(N,uSunDir),0.,1.);
+  vec3 q=(uShadowMat*vec4(P+N*(.10+.22*(1.-nl)),1.)).xyz; q.z-=.00022;
+  if(any(lessThan(q.xy,vec2(0)))||any(greaterThan(q.xy,vec2(1)))) return farShadow(P,N);
+#if defined(VLIT)
+  return texture(uShadow,q);
+#elif defined(LITE)
+  vec2 e=uShadowPx*.85; return .25*(texture(uShadow,vec3(q.xy+vec2(e.x,e.y*.4),q.z))+texture(uShadow,vec3(q.xy+vec2(-e.x*.4,e.y),q.z))+texture(uShadow,vec3(q.xy+vec2(-e.x,-e.y*.4),q.z))+texture(uShadow,vec3(q.xy+vec2(e.x*.4,-e.y),q.z)))*texture(uShadowDyn,q);
+#else
+  float a=h1(gl_FragCoord.xy)*6.2832, ca=cos(a), sa=sin(a); mat2 R=mat2(ca,sa,-sa,ca);
+  float s=0.; for(int i=0;i<8;i++){ float r=sqrt((float(i)+.5)/8.), t=float(i)*2.39996;
+    s+=texture(uShadow,vec3(q.xy+R*(vec2(cos(t),sin(t))*r)*uShadowPx*2.1,q.z)); }
+  float dyn=texture(uShadowDyn,vec3(q.xy,q.z));
+  return s/8.*dyn;
+#endif
+}
+struct Surf { vec3 alb; vec3 N; float rough; float spec; float ao; float trans; vec3 emi; };
+vec3 ggx(vec3 N, vec3 V, vec3 L, float rough, float f0){
+  vec3 H=normalize(V+L); float a=max(rough*rough,.004), a2=a*a, nh=max(dot(N,H),0.), nv=max(dot(N,V),.05), nl=max(dot(N,L),0.);
+  float d=nh*nh*(a2-1.)+1.; float D=a2/(3.1416*d*d); float k=a*.5+.03;
+  float G=1./((nv*(1.-k)+k)*(nl*(1.-k)+k)*4.); float F=f0+(1.-f0)*pow(clamp(1.-dot(V,H),0.,1.),5.);
+  return vec3(min(D*G*F,40.)*nl); }
+vec3 lampLight(vec3 P, vec3 N, vec3 V, Surf s){
+  if(uLampOn<.004||P.y>uLampTop) return vec3(0);       // no lamp shines higher
+  vec2 uv=tileUV(P); if(any(lessThan(uv,vec2(0)))||any(greaterThan(uv,vec2(.9999)))){ if(uRing>0.) return s.alb*poolLight(P,N); uv=clamp(uv,vec2(0),vec2(.9999)); }
+  ivec2 c=ivec2(uv*uGrid.xy); vec3 sum=vec3(0);
+  for(int k=0;k<2;k++){ vec4 id=texelFetch(uLampGrid,ivec2(c.x*2+k,c.y),0)*255.;
+    for(int j=0;j<4;j++){ int i=int(id[j]+.5); if(i==255) return sum*uLampOn;
+      vec4 A=texelFetch(uLampData,ivec2(i,0),0), B=texelFetch(uLampData,ivec2(i,1),0);   // position, reach; colour, spread
+      vec3 L=A.xyz-P; float d2=dot(L,L); float w=clamp(1.-d2/(A.w*A.w),0.,1.); if(w<=0.) continue;
+      float d=sqrt(d2); L/=d; float cone=mix(1.,smoothstep(-.05,.62,L.y),B.w);
+      float nl=dot(N,L); float dif=max(mix(nl,(nl+.45)/1.45,s.trans),0.)+s.trans*.18*max(-nl,0.);
+      vec3 E=B.rgb*(w*w*cone/(d2+1.6));
+#ifdef LITE
+      sum+=E*s.alb*dif; if(s.spec*(1.-s.rough)>.2) sum+=E*ggx(N,V,L,max(s.rough,.12),.04)*s.spec*.35;
+#else
+      sum+=E*(s.alb*dif+ggx(N,V,L,max(s.rough,.12),.04)*s.spec*.35);
+#endif
+    } }
+  return sum*uLampOn; }
+// rings of the drops: every cell of a grid gets a drop at its own moment and place; returns the slope of the water
+vec2 rings(vec2 p, float t){ vec2 ip=floor(p), g=vec2(0);
+  for(int j=-1;j<=1;j++) for(int i=-1;i<=1;i++){ vec2 c=ip+vec2(i,j); float h=h1(c), a=t+h, n=floor(a), f=a-n; vec2 o=vec2(h1(c+n*3.1),h1(c+n*5.7+9.)); if(h1(c+n*1.7+31.)>uRain) continue;
+    vec2 d=p-c-o; float l=length(d), r=f*.95, w=.09+.05*f; float x=(l-r)/w; g+=d/max(l,.02)*(-x)*exp(-x*x*1.6)*(1.-f)*(1.-f)*smoothstep(0.,.08,f); }
+  return g; }
+vec2 drops(vec2 p, float px){ if(uRain<.01||px>.178) return vec2(0);
+#ifdef LITE
+  if(px>.05) return vec2(0); return rings(p*2.5,uTime*1.35)*.42*clamp(1.25-px*25.,0.,1.);
+#endif
+  vec2 g=rings(p*2.1,uTime*1.25)+rings(p*3.3+17.3,uTime*1.55)*.8; return g*.30*clamp(1.25-px*7.,0.,1.); }
+vec3 mirror(vec3 P, vec2 slope, float lod){ vec4 q=uReflMat*vec4(P.x+slope.x*5.,0.,P.z+slope.y*5.,1.); return min(textureLod(uRefl,clamp(q.xy/q.w,.002,.998),lod).rgb,vec3(30.)); }
+#ifndef VLIT
+// water on the ground: a film that smears the lights downwards, puddles with a clear picture and rings. pud: 0..1
+vec3 wetMirror(vec3 c, vec3 P, float pud, float film, float px){
+  vec3 V=normalize(cameraPosition-P); vec2 g=drops(P.xz,px)+vec2(vn(P.xz*1.3+uTime*.5)-.5,vn(P.xz*1.3+7.-uTime*.4)-.5)*.02*uRain; vec3 N=normalize(vec3(-g.x*pud,1.,-g.y*pud));
+  float f=.025+.975*pow(clamp(1.-dot(N,V),0.,1.),5.);
+  vec3 clear=mirror(P,g,0.); vec3 sm=vec3(0); float tw=0.;
+  vec4 q=uReflMat*vec4(P.x,0.,P.z,1.); vec2 uv=q.xy/q.w; float st=.05+.10*(1.-V.y); float j=(h1(gl_FragCoord.xy)-.5)*(.25+.75*clamp(1.-px*7.,0.,1.));
+  for(int i=-2;i<=2;i++){ float k=(float(i)+j)*.5, w=exp(-k*k*1.5); sm+=min(textureLod(uRefl,clamp(uv+vec2((vn(P.xz*9.)-.5)*.012*(1.-clamp(px*7.,0.,1.)),k*st),.002,.998),2.6).rgb,vec3(12.))*w; tw+=w; } sm/=tw;
+  float fine=1.-clamp(px*7.,0.,1.); float grain=mix(.9,.55+.7*vn(P.xz*14.),fine);
+  c=mix(c,sm,clamp(max(f,.055)*film*(1.-pud)*grain*1.15,0.,.75));
+  float fp=clamp(max(f,.15)*1.3,0.,.92); return mix(c,c*mix(.50,.62,uNight)*(1.-fp)+clear*fp,pud); }
+#endif
+
+#ifdef LITE
+// light that does not depend on the paint: the shader multiplies it by the paint later. ad: gloss and haze, k: what the haze leaves
+vec3 lightOnly(vec3 P, vec3 N, float ao, float tr, out vec3 ad, out float k){
+  vec3 V=cameraPosition-P; float d=length(V); V/=d; float sh=sunShadow(P,mix(N,uSunDir,tr*.6)), nl=dot(N,uSunDir);
+  vec3 c=uSunCol*sh*(max(mix(nl,(nl+.35)/1.35,tr),0.)+vec3(.95,1.15,.45)*tr*.24*pow(max(dot(-V,uSunDir)*.5+.5,0.),2.));
+  vec3 bc; float vis=skyVis(P,N,bc); vis=mix(vis,max(vis,.5+.3*N.y),tr*.45); bc=mix(bc,vec3(dot(bc,vec3(.3,.6,.1))),1.-uAmb.z);
+  vec3 sky=mix(uHorizon,uZenith,.42+.22*N.y)*mix(vec3(1.04,1.,.88),vec3(1),uNight)+.02*uGlow, sunB=uSunCol*max(uSunDir.y,0.)*.8+mix(uHorizon,uZenith,.6)*.6;
+  c+=(sky*uAmb.x*vis+(bc*sunB*uAmb.y+uBounce*.30)*(1.-vis))*ao;
+  c+=lampLight(P,N,V,Surf(vec3(1),N,.9,0.,ao,tr,vec3(0)))*mix(1.,ao,.6);
+  k=exp(-d*uFog*exp(-max(P.y,0.)*.012)); ad=mix(uHorizon,uVoid,.35)*(1.-k)+uSunCol*ggx(N,V,uSunDir,.55,.04)*.35*tr*sh*k; return c; }
+vec3 litMatte(vec3 P, vec3 N, vec3 alb, float ao){ vec3 ad; float k; vec3 l=lightOnly(P,N,ao,0.,ad,k); float up=smoothstep(.35,.8,N.y); return alb*(1.-uWet*(.16+.22*up))*l*k+ad; }
+#endif
+vec3 lit(vec3 P, Surf s){
+  if(uWet>.002){ float up=smoothstep(.35,.8,s.N.y)*(1.-s.trans); s.alb*=1.-uWet*(.16+.22*up)*step(s.trans,.5)*step(.1,s.rough); s.rough=mix(s.rough,min(s.rough,.30),uWet*(.35+.6*up)*(1.-.5*s.trans)); s.spec=mix(s.spec,1.,uWet*max(up,.3)); }
+  vec3 V=normalize(cameraPosition-P); vec3 N=s.N;
+  float sh=sunShadow(P,mix(N,uSunDir,s.trans*.6)); float nl=dot(N,uSunDir);
+  float dif=max(mix(nl,(nl+.35)/1.35,s.trans),0.);
+  vec3 c=s.alb*uSunCol*dif*sh;
+  c+=s.alb*vec3(.95,1.15,.45)*uSunCol*s.trans*.24*pow(max(dot(-V,uSunDir)*.5+.5,0.),2.)*sh;      // light through the leaves
+  c+=uSunCol*ggx(N,V,uSunDir,s.rough,.04)*s.spec*sh;
+  vec3 bc; float vis=skyVis(P,N,bc); vis=mix(vis,max(vis,.5+.3*N.y),s.trans*.45);
+  bc=mix(bc,vec3(dot(bc,vec3(.3,.6,.1))),1.-uAmb.z);
+  vec3 sky=mix(uHorizon,uZenith,.42+.22*N.y)*mix(vec3(1.04,1.,.88),vec3(1),uNight)+.02*uGlow, sunB=uSunCol*max(uSunDir.y,0.)*.8+mix(uHorizon,uZenith,.6)*.6;
+  vec3 amb=sky*uAmb.x*vis+(bc*sunB*uAmb.y+uBounce*.30)*(1.-vis);
+  c+=s.alb*amb*s.ao;
+  vec3 R=reflect(-V,N); float f=.04+.96*pow(clamp(1.-dot(N,V),0.,1.),5.);
+#ifdef LITE
+  if(s.rough<.8)
+#endif
+  c+=skyCol(R)*f*s.spec*(1.-s.rough)*(1.-s.rough)*s.ao*1.4*mix(1.,vis*1.3,.6*step(.1,s.rough));
+  c+=lampLight(P,N,V,s)*mix(1.,s.ao,.6);
+  c+=s.emi;
+  float d=length(cameraPosition-P); float fg=1.-exp(-d*uFog*exp(-max(P.y,0.)*.012));
+  return mix(c,mix(uHorizon,uVoid,.35),fg); }
+#endif
+`;
+
+// light of a room at night: warm and cold rooms mixed (WINDOW_LIGHT of unreal/scripts/facade_kit.py)
+export const WINDOW = `
+vec3 roomLight(float t,float b,float v){ float warm=.3+.4*b; vec3 c;
+  if(t<warm*.45) c=vec3(1.,.42,.12); else if(t<warm) c=vec3(1.,.66,.34);
+  else if(t<warm+(1.-warm)*.3) c=vec3(.90,.90,.86); else if(t<.96) c=vec3(.45,.66,1.); else c=vec3(.30,.42,1.);
+  return c*(.5+.7*v); }
+// a room behind the glass: the view ray meets a box 3.4 m deep. p: metres from the window's middle and the floor
+vec3 room(vec2 p, vec3 d, float seed){
+  vec3 lo=vec3(-1.9,0.,-3.4), hi=vec3(1.9,2.95,0.); vec3 o=vec3(p,-.02);
+  vec3 iv=1./(d+vec3(1e-5)); vec3 t=max((lo-o)*iv,(hi-o)*iv); float k=min(min(t.x,t.y),t.z); vec3 q=o+d*k;
+  vec3 wall=mix(vec3(.95,.86,.70),mix(vec3(.72,.86,.80),vec3(.93,.74,.68),step(.6,seed)),step(.35,seed)); vec3 c=wall;
+  float l=1./(1.+.22*dot(q-vec3(0.,2.7,-1.6),q-vec3(0.,2.7,-1.6)));
+  if(k==t.y) c=d.y>0.?vec3(1.05):vec3(.42,.30,.22);
+  else if(k==t.z){ vec2 r=q.xy-vec2((seed-.5)*2.,1.55); c=mix(c,vec3(.28,.2,.16),step(abs(r.x),.55)*step(abs(r.y),.38));
+    c=mix(c,vec3(.25,.16,.11),step(q.y,.85)*step(abs(q.x+seed-.3),1.)); }
+  else c=mix(c*.86,vec3(.3,.2,.14),step(q.y,1.9)*step(abs(q.z+2.2),.55)*step(.5,fract(seed*7.)));
+  return c*l*1.9; }
+`;

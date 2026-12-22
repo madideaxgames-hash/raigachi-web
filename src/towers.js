@@ -1,0 +1,170 @@
+// The client's project: two towers of one design (25 and 20 storeys) on a paved site in the middle of the piece.
+// One storey is one small model: a slab with a wavy edge, a glass wall, balconies and wooden battens. The storeys are its copies,
+// each with its own shift of the wave, so the battens climb the tower as ribbons. A storey can be picked: it glows, the ones above it
+// rise and the plan inside is seen. The plan and the flats are only an example, not the client's data.
+import * as T from '../vendor/three.module.js';
+import { HEAD, LIGHT, NOISE, WINDOW } from './glsl.js';
+
+const R = 6.5, AX = 4.5, AZ = 2, PER = 4 * AX + 4 * AZ + 2 * Math.PI * R, LIFT = 11, BASE = .42;          // the plan: a rounded 22 x 17 m rectangle
+export const AREA = Math.round((2 * (AX + R)) * (2 * (AZ + R)) - (4 - Math.PI) * R * R);
+const ANG = Math.atan2(5.62, 85.18), U = [Math.cos(ANG), Math.sin(ANG)], V = [-U[1], U[0]];                // the site lies along the main road
+const web = (a, b) => [a * U[0] + b * V[0], a * U[1] + b * V[1]], local = (x, z) => [x * U[0] + z * U[1], x * V[0] + z * V[1]];
+const SITE = { u: [-38, 35], v: [4.45, 45] }, LAWN = { u: [-6, 36], v: [45, 58] };
+const TOWERS = [{ at: [-19, 23], n: 25 }, { at: [17, 27], n: 20 }];
+const inside = (a, b, s, m = 0) => a > s.u[0] - m && a < s.u[1] + m && b > s.v[0] - m && b < s.v[1] + m;
+const sdf = (x, z) => { const a = Math.abs(x) - AX, b = Math.abs(z) - AZ; return Math.hypot(Math.max(a, 0), Math.max(b, 0)) + Math.min(Math.max(a, b), 0) - R; };
+
+// a point of the outline by its share of the length: x, z and the direction outwards
+function outline(s) {
+  let l = ((s % 1) + 1) % 1 * PER; const arc = Math.PI * R / 2, a = (cx, cz, f) => [cx + R * Math.cos(f), cz + R * Math.sin(f), Math.cos(f), Math.sin(f)];
+  if (l < 2 * AZ) return [AX + R, -AZ + l, 1, 0]; l -= 2 * AZ; if (l < arc) return a(AX, AZ, l / R); l -= arc;
+  if (l < 2 * AX) return [AX - l, AZ + R, 0, 1]; l -= 2 * AX; if (l < arc) return a(-AX, AZ, Math.PI / 2 + l / R); l -= arc;
+  if (l < 2 * AZ) return [-AX - R, AZ - l, -1, 0]; l -= 2 * AZ; if (l < arc) return a(-AX, -AZ, Math.PI + l / R); l -= arc;
+  if (l < 2 * AX) return [-AX + l, -AZ - R, 0, -1]; l -= 2 * AX; return a(AX, -AZ, Math.PI * 1.5 + l / R);
+}
+
+// the storey. A corner: aP outline point and direction, aO share of the length, distance out, part of the wave, shift along; aY height, part of the storey's height, what it is, part of the wall's setback; aM direction of the face
+class Mesh {
+  constructor() { this.p = []; this.o = []; this.y = []; this.m = []; this.i = []; this.n = 0; }
+  v(q, s, o, w, t, y, h, k, b, m) { this.p.push(...q); this.o.push(s, o, w, t); this.y.push(y, h, k, b); this.m.push(...m); return this.n++; }
+  strip(N, k, a, b, m) { let c, d; for (let i = 0; i <= N; i++) { const s = i / N, q = outline(s), e = this.v(q, s, a[0], a[1], 0, a[3], a[4], k, a[2], m), f = this.v(q, s, b[0], b[1], 0, b[3], b[4], k, b[2], m); if (i) this.i.push(c, e, d, d, e, f); c = e; d = f; } }
+  disc(N, k, o, y, h, m) { const c = this.v([0, 0, 0, 0], .5, 0, 0, 0, y, h, k, 0, m); let l; for (let i = 0; i <= N; i++) { const s = i / N, e = this.v(outline(s), s, o, 0, 0, y, h, k, 1, m); if (i) this.i.push(c, l, e); l = e; } }
+  battens(N) { const W = .05, a = -.05, b = -.28; for (let j = 0; j < N; j++) { const s = (j + .5) / N, q = outline(s); for (const [o0, t0, o1, t1, m] of [[a, -W, a, W, [1, 0, 0]], [b, -W, a, -W, [0, -1, 0]], [a, W, b, W, [0, 1, 0]]]) { const e = [this.v(q, s, o0, 1, t0, 0, 0, 4, 0, m), this.v(q, s, o1, 1, t1, 0, 0, 4, 0, m), this.v(q, s, o1, 1, t1, 0, 1, 4, 0, m), this.v(q, s, o0, 1, t0, 0, 1, 4, 0, m)]; this.i.push(e[0], e[1], e[2], e[0], e[2], e[3]); } } }
+  done() { const g = new T.BufferGeometry(); for (const [k, a, n] of [['aP', this.p, 4], ['aO', this.o, 4], ['aY', this.y, 4], ['aM', this.m, 3]]) g.setAttribute(k, new T.Float32BufferAttribute(a, n)); g.setIndex(this.i); return g; }
+}
+function storey(N, battens, fine) {
+  const g = new Mesh(), t = .28; if (battens) g.battens(battens); g.strip(N, 0, [0, 1, 0, -t, 0], [0, 1, 0, 0, 0], [1, 0, 0]); g.strip(N, 1, [-.3, 0, 1, 0, 0], [0, 1, 0, 0, 0], [0, 0, 1]); g.strip(N, 2, [-.3, 0, 1, -t, 0], [0, 1, 0, -t, 0], [0, 0, -1]);
+  g.strip(N, 3, [0, 0, 1, 0, 0], [0, 0, 1, 0, 1], [1, 0, 0]); g.disc(N, 7, -.25, 0, 0, [0, 0, 1]); g.disc(N, 8, -.25, -t, 0, [0, 0, -1]); g.disc(N, 9, 0, 0, 1, [0, 0, 1]);
+  if (fine) { g.strip(N, 6, [-.09, 1, 0, 1.05, 0], [-.09, 1, 0, 1.11, 0], [1, 0, 0]); g.strip(N, 6, [-.09, 1, 0, 1.11, 0], [-.15, 1, 0, 1.11, 0], [0, 0, 1]); } return g.done();
+}
+
+const PLACE = `
+uniform vec4 uAx; in vec4 aP, aO, aY; in vec3 aM; in vec4 iA, iB, iC;       // iA: place, rise; iB: storey, height, kind (0 hall, 1 flats, 2 roof), tower; iC: glow, open
+const float PERIM=${PER.toFixed(4)};
+float phase(float s,float f){ return 6.28319*(2.*s+f*.052); }
+vec3 place(out vec3 N, out float ok, out float off){ float k=iB.z, ph=phase(aO.x,iB.x), sn=sin(ph); bool flat_=k<.5; float B=flat_?.9:1.85+1.*sn, dB=flat_?0.:1.*12.56637*cos(ph)/PERIM, wO=k<.5?-.7:k>1.5?-4.4:0.; int p=int(aY.z+.5); ok=1.;
+  if(p==4&&((k<1.5&&sn<.28)||iC.y>.5)) ok=0.; if((p==5||p==6)&&flat_) ok=0.; if(p==9&&k<1.5) ok=0.;
+  off=aO.y+aO.z*B+aY.w*wO; vec2 n=aP.zw, t=vec2(-n.y,n.x), q=aP.xy+n*off+t*aO.w; float h=iB.y-.28; if(k>1.5&&aY.w>.5) h=3.1; float y=aY.x+aY.y*h; if(p==6&&k>1.5) y+=iB.y-1.35;
+  vec2 m=n*aM.x+t*(aM.y-aM.x*aO.z*dB); N=normalize(vec3(m.x*uAx.x+m.y*uAx.z,aM.z,m.x*uAx.y+m.y*uAx.w)); return iA.xyz+vec3(q.x*uAx.x+q.y*uAx.z,y+iA.w,q.x*uAx.y+q.y*uAx.w); }
+`;
+// light of the rooms (n: room round the storey, f: storey) and what of it reaches the balcony
+const ROOM = `vec3 roomAt(float n, float f){ if(vK.y==0) return vec3(1.,.70,.40)*1.1; if(f<.5||vK.y==2) return vec3(0); n=mod(n,22.); float a=floor(n*.5), h=h1(vec2(a+vB.w*37.,f*1.7+3.)), g=h1(vec2(n+vB.w*11.,f*2.3)); if(vG.y>.5) return vec3(1.,.74,.46)*.9; return h<uLit*1.45&&g<.8?mix(vec3(1.,.55,.24),vec3(1.,.82,.62),fract(h*91.))*(.75+.65*fract(g*37.)):vec3(0); }
+vec3 near(float f){ float x=vS.x*22.-.5, n=floor(x); return mix(roomAt(n,f),roomAt(n+1.,f),smoothstep(.2,.8,x-n))*uWinGlow*uLampOn; }          // light of the rooms on the balcony
+`;
+const FLOOR_V = HEAD + '#define VERT\n#define NOTEX\n' + NOISE + PLACE + `uniform float uLit, uWinGlow; out vec3 vP, vN, vS, vR; flat out ivec2 vK; flat out vec4 vB; flat out vec2 vG; out vec2 vT;
+${ROOM}void main(){ float ok,off; vP=place(vN,ok,off); vS=vec3(aO.x,off,vP.y-iA.y-iA.w); vK=ivec2(aY.z+.5,iB.z+.5); vB=iB; vG=iC.xy; vR=uLampOn>.001&&vK.x>0&&vK.x<5?near(vK.x==2?iB.x-1.:iB.x):vec3(0); if(vK.x==1&&vK.y==2) vK.x=7; if(vK.x>6) vS.xy=aP.xy+aP.zw*off; vec2 t=vec2(-aP.w,aP.z); vT=vec2(t.x*uAx.x+t.y*uAx.z,t.x*uAx.y+t.y*uAx.w); int p=vK.x; if(p<7&&iB.z<1.5&&iC.y<.5&&(p<1||p>2)){ vec2 n=vec2(aP.z*uAx.x+aP.w*uAx.z,aP.z*uAx.y+aP.w*uAx.w); if(dot(n,normalize(cameraPosition.xz-vP.xz))<(p==3?-.12:-.80)) vP=iA.xyz+vec3(0.,iA.w+iB.y*.5,0.); }      // the far side of a closed storey is never seen: its points go to the axis, so nothing sticks out at the border
+  gl_Position=ok>.5?projectionMatrix*viewMatrix*vec4(vP,1.):vec4(2.,2.,2.,1.); }`;
+const FLOOR_D = HEAD + PLACE + `void main(){ vec3 N; float ok,off; vec3 P=place(N,ok,off); gl_Position=ok>.5?projectionMatrix*viewMatrix*vec4(P,1.):vec4(2.,2.,2.,1.); }`;
+const FLOOR_F = HEAD + LIGHT + WINDOW + `
+in vec3 vP, vN, vS, vR; flat in ivec2 vK; flat in vec4 vB; flat in vec2 vG; in vec2 vT; out vec4 o; const float PERIM=${PER.toFixed(4)};
+${ROOM}void main(){ int p=vK.x; vec3 N=normalize(vN), c=vec3(.8), e=vec3(0); float f=vB.x, rough=.8, spec=.2, ao=1., m=vS.x*PERIM; vec3 W=vP-cameraPosition; float dist=length(W); W/=dist; if(dot(N,W)>0.) N=-N;
+  if(p==0){ c=vec3(.80,.775,.735)*(.94+.10*fbm3(vec2(m*.35,vP.y*.6))); c*=mix(.62,1.,smoothstep(-.28,-.22,vS.z)); e=vec3(1.,.66,.36)*uLampOn*.85*mix(smoothstep(-.17,-.20,vS.z),.35,smoothstep(.04,.2,fwidth(vS.z))); }
+  else if(p==1){ float w=fract(vS.y*6.5), k=1.-smoothstep(.02,.2,fwidth(vS.y*6.5)); c=vec3(.34,.235,.15)*(.92+.16*h1(vec2(floor(vS.y*6.5),floor(m/2.4))))*mix(1.,.7+.3*smoothstep(0.,.12,w),k); ao=mix(.55,1.,smoothstep(0.,1.5,vS.y)); if(vK.y==1) e=c*vR*.9*exp(-max(vS.y,0.)*1.1); }
+  else if(p==2){ float w=fract(m*4.), k=1.-smoothstep(.05,.35,fwidth(m*4.)); c=vec3(.46,.285,.155)*(.9+.2*h1(vec2(floor(m*4.),f)))*mix(1.,.72+.28*smoothstep(0.,.14,w),k); ao=.8; vec3 L=vR; e=c*L*.95*exp(-max(vS.y,0.)*.75); }
+  else if(p==3){ bool hall=vK.y==0; float n=hall?22.:44., x=vS.x*n, i=floor(x), pw=PERIM/n, d=(.5-abs(fract(x)-.5))*pw, fw=fwidth(vS.x)*PERIM, top=vB.y-.28-vS.z; float bar=1.-smoothstep(.035,.035+max(fw,.01),d); float fy=fwidth(vS.z); bar=max(bar,1.-smoothstep(.09,.09+max(fy,.01),min(vS.z,top))); if(!hall) bar=max(bar,1.-smoothstep(.025,.025+max(fy,.01),abs(vS.z-2.25)));
+    if(vG.y>.5&&vS.z>1.5) discard; bool wall=!hall&&(vK.y==2||mod(i,11.)==4.||mod(i,11.)==9.);
+    if(wall){ c=vK.y==2?vec3(.20,.19,.18):vec3(.60,.53,.45)*(.93+.14*fbm3(vec2(m*.8,vP.y))); e=c*vR*.10; if(vG.y>.5&&vS.z>.25&&vK.y==1) discard; }
+    else if(bar>.5){ c=vec3(.050,.042,.036); rough=.45; spec=.6; }
+    else { if(vG.y>.5) discard; float rm=floor(vS.x*22.), h=h1(vec2(rm+vB.w*11.,f*3.1+1.)); vec3 dd=vec3(dot(W.xz,vT),W.y,dot(W.xz,N.xz)), q=vec3(.62,.55,.46)*(.5+.5*smoothstep(0.,2.6,vS.z));
+#ifdef LITE
+      if(dist<80.)
+#endif
+      if(dd.z<-.02) q=room(vec2((fract(vS.x*22.)-.5)*3.04,vS.z),dd,h);
+      float cu=h<.48?smoothstep(.0,.02,abs(fract(vS.x*22.)-.5)-(.12+h*.6)):0.; q=mix(q,vec3(.80,.74,.64)*(.75+.25*sin(vS.x*22.*60.)*step(dist,45.)),cu*.85); vec3 L=roomAt(rm,f)*uWinGlow*uLampOn;
+      c=q*.10*mix(1.,.6,uNight); e=q*L*(hall?.62:.50);
+      // what the glass mirrors: the balcony's ceiling or floor, the sky, the town at the horizon
+      vec3 R=reflect(W,N); float yy=vS.z+R.y*1.85/max(dot(R,N),.05), F=.12+.88*pow(1.-max(dot(R,N),0.),5.); vec3 am=mix(uHorizon,uZenith,.5), az=vec3(atan(R.z,R.x)*vec2(14.,34.),R.y), S=mix(am*mix(vec3(.16,.18,.12),vec3(.48,.46,.42),smoothstep(.45,.8,vn(vec2(az.y,az.z*30.)))*smoothstep(-.4,-.02,az.z)),skyCol(R)*(.86+.3*smoothstep(.35,.7,fbm3(R.xz/(max(R.y,0.)+.25)*1.3))),smoothstep(-.02,.035,az.z-.03*vn(az.xx)));
+      if(!hall) S=yy>vB.y-.28?am*vec3(.30,.20,.12)+vR*vec3(.4,.24,.13):yy<0.?am*vec3(.34,.26,.18):S; e+=S*F; N=normalize(N+vec3(h1(vec2(i,f))-.5,h1(vec2(f,i))-.5,h1(vec2(i+9.,f))-.5)*.035); rough=.05; spec=.35; } }
+  else if(p==4){ float j=floor(vS.x*${'BATTENS'}.), h=h1(vec2(j,f+vB.w*50.)); c=mix(vec3(.30,.150,.070),vec3(.44,.245,.125),h); rough=.6; spec=.35; vec3 T3=vec3(vT.x,0.,vT.y); e=c*vR*.42*(vK.y==0?.4:1.); if(vK.y==2) e=c*vec3(1.,.62,.32)*uLampOn*2.6*exp(-vS.z*.55); }
+  else if(p==6){ c=vec3(.16,.105,.065); rough=.4; spec=.7; }
+  else if(p==7){ c=vec3(.36,.25,.16); if(vK.y==2){ vec2 a=abs(vS.xy)-vec2(4.5,2.0); float d=length(max(a,0.))+min(max(a.x,a.y),0.)-6.5, px=fwidth(d);      // the roof terrace: a wooden deck, lawns, a pool
+      float w=fract(vS.x*6.5); c=vec3(.36,.25,.16)*(.92+.16*h1(vec2(floor(vS.x*6.5),floor(vS.y/2.4))))*mix(1.,.75+.25*smoothstep(0.,.12,w),1.-smoothstep(.02,.2,fwidth(vS.x*6.5)));
+      float in_=max(abs(d+1.6)-1.5,0.), k=abs(vS.x)<5.?0.:1.; if(vS.y>0.&&k<.5){ float e2=max(abs(d+1.6)-1.5,abs(vS.x)-4.6); if(e2<0.){ vec2 q=vP.xz; float ca=pow(1.-abs(vn(q*2.+uTime*.5)-vn(q*2.7-uTime*.4)),7.); c=vec3(.05,.42,.55)+ca*.12; rough=.08; spec=1.; e=vec3(.03,.45,.62)*uLampOn*(.55+.7*ca); } else if(e2<.3) c=vec3(.62,.60,.56); }
+      else if(in_<=0.&&abs(abs(vS.x)-5.4)>.5){ c=mix(vec3(.085,.135,.028),vec3(.15,.185,.050),vn(vP.xz*2.))*(.8+.4*h1(floor(vP.xz*18.))); rough=.95; } } }
+  else if(p==8){ c=vec3(.42,.40,.37); e=c*vec3(1.,.74,.46)*uLampOn*.25; }
+  else c=vec3(.30,.29,.27)*(.9+.2*fbm3(vP.xz));
+  if(vG.x>.001) e+=vec3(1.,.50,.14)*vG.x*mix(5.,1.5,uNight)*(p==0||p==6?1.:p==2||p==1?.10:.03);
+  o=vec4(lit(vP,Surf(c,N,rough,spec,ao,0.,e)),1.); }`;
+const RAIL_F = HEAD + LIGHT + `in vec3 vP, vN, vS; flat in ivec2 vK; flat in vec4 vB; flat in vec2 vG; in vec2 vT; out vec4 o;
+void main(){ vec3 N=normalize(vN), V=normalize(cameraPosition-vP); if(dot(N,V)<0.) N=-N; float f=.05+.95*pow(1.-max(dot(N,V),0.),5.); vec3 s=skyCol(reflect(-V,N)); float m=fract(vS.x*44.), w=fwidth(vS.x*44.), post=(1.-smoothstep(.006,.006+w,min(m,1.-m)));
+  vec3 c=mix(mix(uHorizon,uZenith,.4)*vec3(.24,.30,.29),s,clamp(f*1.3,0.,1.))+uSunCol*ggx(N,V,uSunDir,.08,.04)*.6; o=vec4(mix(c,vec3(.03),post),clamp(.17+f*.8+post*.7,0.,.95)); }`;
+
+// what is inside the open storey: walls and furniture as painted boxes; the paint of the floor by place
+const PLAN_V = HEAD + `uniform vec4 uAx, uIn; in vec3 position; in vec4 aN, aC; out vec3 vP, vN, vC; out vec2 vQ; void main(){ vec3 q=position; q.y*=uIn.w; vQ=q.xz; vP=uIn.xyz+vec3(q.x*uAx.x+q.z*uAx.z,q.y,q.x*uAx.y+q.z*uAx.w); vec3 n=aN.xyz/127.; vN=vec3(n.x*uAx.x+n.z*uAx.z,n.y,n.x*uAx.y+n.z*uAx.w); vC=aC.rgb; gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }`;
+const PLAN_F = HEAD + LIGHT + `in vec3 vP, vN, vC; in vec2 vQ; out vec4 o;
+void main(){ vec3 N=normalize(vN), c=vC; vec2 a=abs(vQ); if(c.r<.01){ if(a.x<4.9&&a.y<3.9) c=vec3(.36,.345,.32); else { float k=vQ.x*vQ.y>0.?1.:0.; vec2 w=vec2(vQ.x*.9,vQ.y*6.); c=mix(vec3(.46,.31,.18),vec3(.40,.25,.135),k)*(.88+.24*h1(floor(w+vec2(floor(w.y)*.37,0.)))); } }
+  vec3 V=normalize(cameraPosition-vP); vec3 e=c*mix(vec3(.30,.28,.25)*max(uSunDir.y,.2),vec3(1.,.72,.44)*.62,uLampOn); o=vec4(lit(vP,Surf(c,N,.8,.15,1.,0.,e)),1.); }`;
+function plan() {
+  const p = [], n = [], c = [], quad = (a, b, d, e, m, k) => { for (const q of [a, b, d, a, d, e]) { p.push(...q); n.push(m[0] * 127, m[1] * 127, m[2] * 127, 0); c.push(...k.map(x => x * 255), 255); } };
+  const box = (x0, z0, x1, z1, h, k, y = 0, top = k) => { for (const sx of [1, -1]) for (const sz of [1, -1]) { const X = [x0 * sx, x1 * sx].sort((a, b) => a - b), Z = [z0 * sz, z1 * sz].sort((a, b) => a - b), Y = y + h;
+    quad([X[0], Y, Z[0]], [X[0], Y, Z[1]], [X[1], Y, Z[1]], [X[1], Y, Z[0]], [0, 1, 0], top); quad([X[0], y, Z[1]], [X[1], y, Z[1]], [X[1], Y, Z[1]], [X[0], Y, Z[1]], [0, 0, 1], k); quad([X[1], y, Z[0]], [X[0], y, Z[0]], [X[0], Y, Z[0]], [X[1], Y, Z[0]], [0, 0, -1], k);
+    quad([X[1], y, Z[1]], [X[1], y, Z[0]], [X[1], Y, Z[0]], [X[1], Y, Z[1]], [1, 0, 0], k); quad([X[0], y, Z[0]], [X[0], y, Z[1]], [X[0], Y, Z[1]], [X[0], Y, Z[0]], [-1, 0, 0], k); } };
+  const cut = (x0, z0, x1, z1) => { let t = 1; while (t > 0 && sdf(x0 + (x1 - x0) * t, z0 + (z1 - z0) * t) > -.22) t -= .004; return t; }, WALL = [.60, .575, .53], CUT = [.10, .085, .075], H = 1.5;       // the walls are cut at this height, as on a plan
+  const wx = (x0, x1, z, w = .06) => box(x0, z - w, x0 + (x1 - x0) * cut(x0, z, x1, z), z + w, H, WALL, 0, CUT), wz = (x, z0, z1, w = .06) => box(x - w, z0, x + w, z0 + (z1 - z0) * cut(x, z0, x, z1), H, WALL, 0, CUT);
+  box(0, 0, 3.4, 2.5, H, [.40, .39, .37], 0, CUT); box(.5, 2.5, 1.5, 2.54, 1.45, [.12, .12, .13]); box(1.9, 2.5, 2.9, 2.54, 1.45, [.12, .12, .13]);                      // lifts and stairs
+  wx(0, 3.0, 3.9); wx(3.95, 4.96, 3.9); wz(4.9, 0, 3.96); box(0, 3.9, .1, 3.9 + 4.38, H, WALL, 0, CUT); box(4.9, 0, 10.78, .1, H, WALL, 0, CUT); wz(3.6, 4.9, 8.4); wx(6.0, 10.9, 3.4);
+  const bed = (x0, z0, x1, z1, along) => { box(x0, z0, x1, z1, .42, [.70, .67, .62]); if (along) { box(x1 - .55, z0 + .12, x1 - .1, z1 - .12, .14, [.88, .87, .84], .42); box(x0, z0, x0 + 1.1, z1, .06, [.26, .36, .42], .42); } else { box(x0 + .12, z0 + .1, x1 - .12, z0 + .55, .14, [.88, .87, .84], .42); box(x0, z1 - 1.1, x1, z1, .06, [.55, .30, .20], .42); } };
+  bed(1.0, 5.6, 2.7, 7.6); box(.14, 4.05, .75, 5.5, 1.45, [.50, .40, .30]); bed(7.6, .9, 9.6, 2.6, true); box(5.0, .15, 6.9, .75, 1.45, [.50, .40, .30]);
+  box(7.0, 3.5, 9.3, 4.35, .42, [.30, .36, .34]); box(7.0, 3.5, 9.3, 3.72, .8, [.30, .36, .34]); box(6.6, 4.55, 9.0, 6.0, .02, [.62, .56, .46], .012); box(7.4, 4.95, 8.6, 5.5, .38, [.36, .23, .13]);
+  box(3.72, 5.1, 4.32, 7.5, .92, [.80, .78, .74]); box(4.95, 6.3, 6.2, 7.1, .75, [.42, .27, .15]); for (const [x, z] of [[5.1, 5.8], [5.75, 5.8], [5.1, 7.2], [5.75, 7.2]]) box(x, z, x + .4, z + .4, .46, [.24, .22, .20]);
+  for (let i = 0; i < 96; i++) { const a = outline(i / 96), b = outline((i + 1) / 96), f = q => [q[0] - q[2] * .24, .012, q[1] - q[3] * .24]; for (const q of [[0, .012, 0], f(b), f(a)]) { p.push(...q); n.push(0, 127, 0, 0); c.push(0, 0, 0, 255); } }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('aN', new T.BufferAttribute(new Int8Array(n), 4)); g.setAttribute('aC', new T.BufferAttribute(new Uint8Array(c), 4, true)); return g;
+}
+
+// the paved ground of the site with lawns
+const YARD_V = HEAD + `uniform vec4 uAx; in vec3 position; out vec3 vP; out vec2 vQ; void main(){ vQ=position.xz; vP=vec3(position.x*uAx.x+position.z*uAx.z,position.y,position.x*uAx.y+position.z*uAx.w); gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }`;
+const YARD_F = HEAD + LIGHT + `in vec3 vP; in vec2 vQ; uniform vec4 uBeds[7]; out vec4 o;
+void main(){ float px=length(fwidth(vP.xz)), d=1e3; for(int i=0;i<7;i++){ vec4 b=uBeds[i]; float r=min(min(b.z,b.w),3.); vec2 e=abs(vQ-b.xy)-b.zw+r; d=min(d,length(max(e,0.))+min(max(e.x,e.y),0.)-r); }
+  vec3 c; float rough=.75; vec2 q=vQ/vec2(1.8,.6); q.x+=.37*floor(q.y); vec2 j=(.5-abs(fract(q)-.5))*vec2(1.8,.6); float joint=1.-smoothstep(.008,.008+max(px,.012),min(j.x,j.y)); c=vec3(.40,.375,.34)*(.88+.22*h1(floor(q)))*(.9+.2*fbm3(vP.xz*.5))*(1.-.45*joint*(1.-clamp(px*6.,0.,1.)));
+  float kerb=1.-smoothstep(.16,.16+px,abs(d)); if(d<0.){ float n=fbm(vP.xz*.35), h=vn(vP.xz*9.); c=mix(vec3(.085,.135,.028),vec3(.15,.185,.050),n)*(.75+.5*mix(.5,h,clamp(1.-px*5.,0.,1.))); rough=.95; } c=mix(c,vec3(.55,.52,.48),kerb);
+  vec3 l=lit(vP,Surf(c,vec3(0,1,0),rough,.2,1.,0.,vec3(0))); if(uWet>.004&&d>0.&&uReflOn>.5){ vec3 V=normalize(cameraPosition-vP); float f=.08+.8*pow(1.-max(V.y,0.),4.); l=mix(l,mirror(vP,vec2(vn(vP.xz*3.)-.5)*.02,1.6),clamp(f*uWet,0.,.75)); } o=vec4(l,1.); }`;
+const BEDS = [[-1, 30, 5.5, 9], [-1, 13, 4, 3.2], [-34.5, 23, 2.6, 15], [31.8, 26, 2.4, 13], [-20, 40.5, 11, 3.2], [16, 41.6, 11, 2.4], [15, 51.5, 21, 6.6]];
+const PALMS = [[-33, 8.5], [-27, 8.5], [-11, 8.5], [-5, 8.5], [3, 8.5], [9, 8.5], [25, 8.5], [31, 8.5]], TREES = [[-1, 26, .95], [-2, 34, 1.1], [-34.5, 17, .8], [-34.5, 29, .9], [-27, 40.5, .8], [-14, 41, .75], [32, 20, .8], [31.8, 32, .9], [8, 51, .95], [22, 52, 1.05], [31, 50, .85]];
+
+// before the city is put together: takes the old houses, fences and trees off the site
+export function clearSite(M, city, rand, u) {
+  u.uSiteAx.value.set(...U, ...V); [SITE, LAWN].forEach((s, i) => u.uSiteR.value[i].set((s.u[0] + s.u[1]) / 2, (s.v[0] + s.v[1]) / 2, (s.u[1] - s.u[0]) / 2, (s.v[1] - s.v[0]) / 2));
+  const off = (x, z, m = 0) => { const [a, b] = local(x, z); return inside(a, b, SITE, m) || inside(a, b, LAWN, m); };
+  const gone = M.houses.map(h => off(h[0], h[2], 1.5)); M.ranges = M.ranges.filter(r => !gone[r[1]]);
+  const P = city.arr('body.p'), N = city.arr('body.n'), C = city.arr('body.c'), keep = [], n = P.length / 9, nh = M.houses.length, from = new Uint8Array(n * nh);                    // the walls lie house after house: the best split in this order
+  { let a = new Float32Array(nh).fill(1e9), b = new Float32Array(nh); for (let i = 0; i < n; i++) { const x = (P[i * 9] + P[i * 9 + 3] + P[i * 9 + 6]) / 3, z = (P[i * 9 + 2] + P[i * 9 + 5] + P[i * 9 + 8]) / 3; for (let h = 0; h < nh; h++) { const q = M.houses[h], d = Math.hypot(q[0] - x, q[2] - z) / q[3], next = h && a[h - 1] < a[h] ? 1 : 0; from[i * nh + h] = next; b[h] = i ? d + (next ? a[h - 1] : a[h]) : h ? 1e9 : d; } [a, b] = [b, a]; }
+    for (let i = n - 1, h = nh - 1; i >= 0; i--) { if (!gone[h]) keep.push(i); h -= from[i * nh + h]; } keep.reverse(); }
+  const body = new T.BufferGeometry(); for (const [k, a, w] of [['position', P, 9], ['aN', N, 12], ['aC', C, 9]]) { const q = new a.constructor(keep.length * w); keep.forEach((i, j) => q.set(a.subarray(i * w, i * w + w), j * w)); body.setAttribute(k, new T.BufferAttribute(q, w / 3)); }
+  const rows = {}, put = (n, a, b, s, h = s) => { const [x, z] = web(a, b); (rows[n] ??= []).push(x, .1, z, rand(a, b) * 6.28, s, h, rand(b, a), 0); };
+  PALMS.forEach(([a, b], i) => put('MT_PM_V97_Roystonea_regia_01_01', a, b, .62, .66 + .08 * rand(i, 2))); TREES.forEach(([a, b, s], i) => put(i % 3 ? 'SM_Millettia_pinnata_01' : 'SM_Samanea_saman_01', a, b, s * (i % 3 ? 1.15 : .72)));
+  for (let i = 0; i < 90; i++) { const b = BEDS[i % 6], x = b[0] + (rand(i, 3) * 2 - 1) * (b[2] - .5), z = b[1] + (rand(i, 7) * 2 - 1) * (b[3] - .5); put(i % 4 ? 'SM_Mangifera_indica_01' : 'SM_Bauhinia_purpurea_01', x, z, .15 + .13 * rand(i, 5)); }
+  const lights = []; for (const t of TOWERS) for (const [a, b] of [[13.5, 0], [-13.5, 0], [0, 11], [0, -11]]) { const [x, z] = web(t.at[0] + a, t.at[1] + b); lights.push({ p: [x, 4.6, z], r: 15, c: [30, 20, 10.5], cone: 1, glow: .28 }); }
+  const K = .4, lamp = M.lamps[0], posts = []; [[-1, 17.5, 0], [-6.9, 34, 1], [4.8, 38, 2], [-31, 34, 3], [-7.5, 43.5, 1], [28.6, 38, 2], [-31, 11, 0], [28.6, 14, 2]].forEach(([a, b, q]) => { const [x, z] = web(a, b), w = q * 1.571 + .5, c = Math.cos(w), s = Math.sin(w), hx = lamp.head[0] * K; posts.push(x, .15, z, w, K * 1.3, K, K * 1.3, 0, 1, .62, .30, 1); lights.push({ p: [x + c * hx * 1.3, .15 + lamp.head[1] * K, z - s * hx * 1.3], r: 14, c: [19, 12.5, 6.8], cone: 1, glow: .34 }); });
+  return { off, body, lights, lamps: (n, d) => n === lamp.name ? new Float32Array([...d, ...posts]) : d, trees: (n, d) => { const k = []; for (let i = 0; i < d.length; i += 8) if (!off(d[i], d[i + 2], .5)) k.push(...d.subarray(i, i + 8)); return new Float32Array([...k, ...(rows[n] ?? [])]); } };
+}
+
+export function buildTowers({ u, mat, main, refl, shSt, shFar, lite, inst }) {
+  const v = x => ({ value: x }), ax = { uAx: v(new T.Vector4(...U, ...V)) }, two = { side: T.DoubleSide }, NB = lite ? 132 : 168, near = storey(lite ? 60 : 96, NB, true), far = storey(36, 0, false), rail = new Mesh(); rail.strip(lite ? 60 : 96, 5, [-.12, 1, 0, .05, 0], [-.12, 1, 0, 1.05, 0], [1, 0, 0]);
+  const S = 12, data = [], list = []; TOWERS.forEach((t, k) => { const [x, z] = web(...t.at); t.x = x; t.z = z; t.first = list.length; let y = BASE; for (let f = 0; f <= t.n; f++) { const kind = f === 0 ? 0 : f === t.n ? 2 : 1, H = kind === 0 ? 5.4 : kind === 2 ? 4.4 : 3.2; list.push({ t: k, f, y, H }); data.push(x, y, z, 0, f, H, kind, k, 0, 0, 0, 0); y += H; } t.top = y; });
+  const D = new Float32Array(data), IA = [['iA', 4, 0], ['iB', 4, 4], ['iC', 4, 8]], g = inst(near, D, S, IA, true), b = g.userData.b, share = q => { const h = new T.InstancedBufferGeometry(); for (const [k, a] of Object.entries(q.attributes)) h.setAttribute(k, a); h.setIndex(q.index); for (const [n, s, o] of IA) h.setAttribute(n, new T.InterleavedBufferAttribute(b, s, o)); h.instanceCount = list.length; return h; };
+  const gf = share(far), gr = share(rail.done()), mid = web(-1, 25), ball = new T.Sphere(new T.Vector3(mid[0], 45, mid[1]), 72), put = (geo, m, scenes, order = 0) => { geo.boundingSphere = ball; for (const s of [scenes].flat()) { const o = new T.Mesh(geo, m); o.matrixAutoUpdate = false; o.renderOrder = order; s.add(o); } };
+  const M1 = mat.mk(FLOOR_V, FLOOR_F.replace('BATTENS', NB), ax, two), MD = mat.mk(FLOOR_D, HEAD + 'out vec4 o; void main(){ o=vec4(1.); }', ax, two);
+  put(g, M1, main, -1); put(gf, M1, refl); put(gf, MD, shFar); put(lite ? gf : g, MD, shSt); put(gr, mat.mk(FLOOR_V, RAIL_F, ax, { ...two, transparent: true, depthWrite: false }), main, 12);
+  const uIn = v(new T.Vector4(0, -50, 0, 1)), pg = plan(); pg.boundingSphere = ball; const pm = new T.Mesh(pg, mat.mk(PLAN_V, PLAN_F, { ...ax, uIn }, two)); pm.matrixAutoUpdate = false; pm.visible = false; main.add(pm);
+  { const p = []; for (const [s, y] of [[SITE, .16], [LAWN, .10]]) { const [a, c] = s.u, [d, e] = s.v; p.push(a, y, d, a, y, e, c, y, e, a, y, d, c, y, e, c, y, d); for (const [x0, z0, x1, z1] of [[a, d, c, d], [c, d, c, e], [c, e, a, e], [a, e, a, d]]) p.push(x0, y, z0, x1, y, z1, x1, -.5, z1, x0, y, z0, x1, -.5, z1, x0, -.5, z0); }
+    const yg = new T.BufferGeometry(); yg.setAttribute('position', new T.Float32BufferAttribute(p, 3)); put(yg, mat.mk(YARD_V, YARD_F, { ...ax, uBeds: v(BEDS.map(q => new T.Vector4(...q))) }, two), main); }
+
+  let pick = null, hover = -1, moving = false;
+  const at = (t, y) => { for (let i = t.first + t.n; i >= t.first; i--) if (y >= D[i * S + 1] + D[i * S + 3] - .3) return i; return t.first; }, one = i => i < 0 ? null : { t: list[i].t, f: Math.min(list[i].f, TOWERS[list[i].t].n - 1) };
+  return {
+    towers: TOWERS, get pick() { return pick; }, get moving() { return moving; }, top: Math.max(...TOWERS.map(t => t.top)),
+    // the storey at a point of the picture (world metres), or null
+    hit(p) { for (const t of TOWERS) { const [a, c] = local(p.x - t.x, p.z - t.z); if (sdf(a, c) < 3.4 && p.y > .5 && p.y < t.top + LIFT + 1) return one(at(t, p.y)); } return null; },
+    // the same for a ray, without what stands in front: only for the mouse passing over
+    ray(o, d) { for (let l = 0, i = 0; i < 90; i++) { const x = o.x + d.x * l, y = o.y + d.y * l, z = o.z + d.z * l; let m = 1e9; for (const t of TOWERS) { const [a, c] = local(x - t.x, z - t.z), s = Math.max(sdf(a, c) - 2.2, y - t.top - LIFT, -y); if (s < .1) return y < .5 ? null : one(at(t, y)); m = Math.min(m, s); } if (y < 0 && d.y < 0 || l > 900) break; l += m; } return null; },
+    set(p) { pick = p; }, over(p) { hover = p ? TOWERS[p.t].first + p.f : -1; },
+    where(p) { const i = TOWERS[p.t].first + p.f; return { x: TOWERS[p.t].x, z: TOWERS[p.t].z, y: list[i].y, H: list[i].H }; },
+    step(dt) {
+      const k = 1 - Math.exp(-dt * 6.5), sel = pick ? TOWERS[pick.t].first + pick.f : -1; let ch = false; moving = false;
+      list.forEach((l, i) => { const o = i * S, want = pick?.f && l.t === pick.t && l.f > pick.f ? LIFT : 0, d = want - D[o + 3]; if (d) { D[o + 3] = Math.abs(d) < .004 ? want : D[o + 3] + d * k; ch = moving = true; }
+        const w = i === sel ? 1 : i === hover ? .4 : 0, e = w - D[o + 8]; if (e) { D[o + 8] = Math.abs(e) < .004 ? w : D[o + 8] + e * k * 1.6 * (dt > .06 ? .6 : 1); ch = true; } const open = i === sel && l.f > 0 || i < TOWERS[l.t].first + TOWERS[l.t].n && D[o + S + 3] - D[o + 3] > .5 ? 1 : 0; if (D[o + 9] !== open) { D[o + 9] = open; ch = true; } });
+      const see = list.findIndex((l, i) => D[i * S + 9] > .5 && (i === sel || sel < 0)); pm.visible = see >= 0; if (see >= 0) { const o = see * S; uIn.value.set(D[o], D[o + 1] + D[o + 3], D[o + 2], 1); }
+      if (ch) { b.clearUpdateRanges(); b.needsUpdate = true; }
+    },
+  };
+}
