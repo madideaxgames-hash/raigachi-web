@@ -2,11 +2,11 @@
 // trees are flat pictures taken of the real models at the start, the ground is one picture, the light of the street lamps another one.
 // Data: tools/web_ring.py. Beyond the edge the city goes on in pictures: far.js.
 import * as T from '../vendor/three.module.js';
-import { unpack } from './data.js?v=2ca90229';
-import { HEAD, LIGHT, WINDOW } from './glsl.js?v=2ca90229';
-import { GROUND_C, TREE_V, TREE_F } from './materials.js?v=2ca90229';
-import { buildFar } from './far.js?v=2ca90229';
-import { breath } from './lite.js?v=2ca90229';
+import { unpack } from './data.js?v=dbd686ba';
+import { HEAD, LIGHT, WINDOW } from './glsl.js?v=dbd686ba';
+import { GROUND_C, TREE_V, TREE_F } from './materials.js?v=dbd686ba';
+import { buildFar } from './far.js?v=dbd686ba';
+import { breath } from './lite.js?v=dbd686ba';
 
 export const ORBIT = 600;                                          // metres from the middle: the camera goes no further
 const TYPES = { f32: Float32Array, u32: Uint32Array, u16: Uint16Array, i8: Int8Array, u8: Uint8Array, i16: Int16Array }, v = x => ({ value: x });

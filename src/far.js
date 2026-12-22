@@ -1,7 +1,7 @@
 // The city beyond the surroundings, to the horizon: like the wings of a stage, rows of painted houses and trees one behind another, and a ground that goes on.
 // The rows are pictures of our own far city (ring.js), taken once at the start from the side: paint, the way a wall looks, windows lit at night.
 import * as T from '../vendor/three.module.js';
-import { breath } from './lite.js?v=2ca90229';
+import { breath } from './lite.js?v=dbd686ba';
 
 const SIDES = 6, LONG = 1024, TALL = 40, PX = 2, FRONT = 560, DEEP = 80, TILT = 3 * Math.PI / 180, v = x => ({ value: x });
 export const FIRST = 1006, LAST = 4300;                               // metres from the middle: the first row, the last one

@@ -1,6 +1,6 @@
 // One flat: its card with the plan, its light on the tower and the view from its balcony. The numbers come from flats.js, what is sold from the table (crm.html).
 import * as T from '../vendor/three.module.js';
-import { DOORS, FLOORS, SIDE, SIGN, STATUS, balcony, describe, from, idOf, loadPlan, loadTable, number, outline, parse, planPicture, stand } from './flats.js?v=2ca90229';
+import { DOORS, FLOORS, SIDE, SIGN, STATUS, balcony, describe, from, idOf, loadPlan, loadTable, number, outline, parse, planPicture, stand } from './flats.js?v=dbd686ba';
 
 const NS = 'http://www.w3.org/2000/svg', svg = (tag, at = {}, ...kids) => { const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, at[k]); e.append(...kids); return e; };
 const line = p => p.map(q => q.map(v => v.toFixed(2)).join(' ')).join(' L'), mix = (a, b, k) => a + (b - a) * k, near = a => Math.atan2(Math.sin(a), Math.cos(a)), soft = k => k * k * (3 - 2 * k), clamp = (x, a, b) => Math.min(Math.max(x, a), b);
@@ -17,7 +17,7 @@ export function makeCard({ canvas, cam, ctl, towers, flyTo, stopFly, stopSpin, s
   if ('BroadcastChannel' in window) new BroadcastChannel('flats').onmessage = read; document.addEventListener('visibilitychange', () => { if (!document.hidden) read(); }); setInterval(() => { if (!document.hidden && (flat || towers.pick)) read(); }, 30000);
 
   // a small card over every flat of the open storey: its number and what it costs, a tap opens it; with a flat chosen only the numbers of the others stay ------
-  const tags = DOORS.map(q => { const b = document.createElement('button'); b.className = 'flat'; b.append(...['i', 'span', 'small', 'em'].map(n => document.createElement(n))); b.onclick = () => { const p = towers.pick; if (p) open({ t: p.t, f: p.f, q }, 'inside'); }; $('flats').append(b); return { q, b, no: b.children[1], say: b.children[2], s: '' }; });
+  const tags = DOORS.map(q => { const b = document.createElement('button'); b.className = 'flat'; b.append(...['b', 'i', 'span', 'small', 'em'].map(n => document.createElement(n))); b.firstChild.className = 'w'; b.onclick = () => { const p = towers.pick; if (p) open({ t: p.t, f: p.f, q }, 'inside'); }; $('flats').append(b); return { q, b, no: b.children[2], say: b.children[3], s: '' }; });
   function marks() { const p = towers.pick; if (!p?.f) return; for (const g of tags) { const no = number(p.f, g.q), [s, price] = of({ t: p.t, f: p.f, q: g.q }), key = [no, s, price].join(); if (g.s === key) continue; g.s = key; g.half = 0; g.no.textContent = no; g.say.textContent = s === 'available' && price || STATUS[s] || 'Open'; g.b.dataset.state = s; g.b.setAttribute('aria-label', `Apartment ${no}${s ? ', ' + STATUS[s].toLowerCase() : ''}`); } }
   const w3 = V(), eye = V();
   function place() {

@@ -1,19 +1,19 @@
 // Raigachi in the browser: a small city engine over three.js (WebGL 2). Data: tools/web_pack.py.
 import * as T from '../vendor/three.module.js';
 import { OrbitControls } from '../vendor/OrbitControls.js';
-import { loadCity } from './data.js?v=2ca90229';
-import { makeMaterials } from './materials.js?v=2ca90229';
-import { Pipeline } from './pipeline.js?v=2ca90229';
-import { Traffic } from './traffic.js?v=2ca90229';
-import { setTime } from './light.js?v=2ca90229';
-import { People } from './people.js?v=2ca90229';
-import { bakeSky } from './skylight.js?v=2ca90229';
-import { isLite, bakeNoise, parts, breath } from './lite.js?v=2ca90229';
-import { loadRing, buildRing, ORBIT } from './ring.js?v=2ca90229';
-import { clearSite, buildTowers, AREA } from './towers.js?v=2ca90229';
-import { Around } from './around.js?v=2ca90229';
-import { SHRUBS, shrubGeo } from './shrub.js?v=2ca90229';
-import { makeCard } from './card.js?v=2ca90229';
+import { loadCity } from './data.js?v=dbd686ba';
+import { makeMaterials } from './materials.js?v=dbd686ba';
+import { Pipeline } from './pipeline.js?v=dbd686ba';
+import { Traffic } from './traffic.js?v=dbd686ba';
+import { setTime } from './light.js?v=dbd686ba';
+import { People } from './people.js?v=dbd686ba';
+import { bakeSky } from './skylight.js?v=dbd686ba';
+import { isLite, bakeNoise, parts, breath } from './lite.js?v=dbd686ba';
+import { loadRing, buildRing, ORBIT } from './ring.js?v=dbd686ba';
+import { clearSite, buildTowers, AREA } from './towers.js?v=dbd686ba';
+import { Around } from './around.js?v=dbd686ba';
+import { SHRUBS, shrubGeo } from './shrub.js?v=dbd686ba';
+import { makeCard } from './card.js?v=dbd686ba';
 
 const $ = id => document.getElementById(id), Q = new URLSearchParams(location.search), v = x => ({ value: x }), V3 = (...a) => new T.Vector3(...a);
 const canvas = $('c'), renderer = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false, depth: false });
