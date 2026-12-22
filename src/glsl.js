@@ -47,7 +47,7 @@ uniform sampler2D uMask, uLampGrid, uLampData, uRefl; uniform mat4 uReflMat; uni
 
 vec2 tileUV(vec3 p){ vec2 q=p.xz-uTile.xy; return vec2(dot(q,uTileAxis.xy)/uTile.z, dot(q,uTileAxis.zw)/uTile.w); }
 vec3 skyCol(vec3 d){
-  float y=d.y; float t=pow(clamp(1.-max(y,0.),0.,1.),3.2);
+  float y=d.y; float t=pow(clamp(1.-max(y,0.),0.,1.),3.9);
   vec3 c=mix(uZenith,uHorizon,t);
   c=mix(c,uVoid,smoothstep(.02,-.35,y));
   float s=max(dot(d,uSunDir),0.);

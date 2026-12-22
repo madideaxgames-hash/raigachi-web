@@ -25,7 +25,7 @@ const u = {
   uTime: v(0), uNight: v(0), uLampOn: v(0), uOrigin: v(V3(M.origin_m[0], M.origin_m[1], 0)), uSunDir: v(V3(0, 1, 0)), uSunCol: v(V3()), uZenith: v(V3()), uHorizon: v(V3()), uBounce: v(V3()), uVoid: v(V3()), uGlow: v(V3()),
   uTile: v(new T.Vector4(nw[0], nw[1], W, H)), uTileAxis: v(new T.Vector4(E[0], E[1], S[0], S[1])), uShadow: v(null), uShadowDyn: v(null), uShadowMat: v(new T.Matrix4()), uShadowPx: v(new T.Vector2()),
   uMask: v(city.tex.mask), uLampGrid: v(null), uLampData: v(null), uGrid: v(V3()), uFog: v(.0005), uWinGlow: v(1.9), uLit: v(.42), uWind: v(1), uMoonDir: v(V3(-.52, .60, .48).normalize()), uDisc: v(1), uInvVP: v(new T.Matrix4()),
-  uSkyA: v(null), uSkyB: v(null), uAmb: v(V3(1.30, 1.05, .65)), uRefl: v(null), uReflMat: v(null), uReflOn: v(1), uRain: v(0), uWet: v(0), uCarOn: v(0), uNoise: v(null), uFbm: v(null), uShadowFar: v(null), uFarMat: v(new T.Matrix4()), uPool: v(null), uRing: v(0), uLampTop: v(100), uSiteAx: v(new T.Vector4(1, 0, 0, 1)), uSiteR: v([new T.Vector4(0, 1e5, 0, 0), new T.Vector4(0, 1e5, 0, 0)]),
+  uSkyA: v(null), uSkyB: v(null), uAmb: v(V3(1.42, 1.05, .65)), uRefl: v(null), uReflMat: v(null), uReflOn: v(1), uRain: v(0), uWet: v(0), uCarOn: v(0), uNoise: v(null), uFbm: v(null), uShadowFar: v(null), uFarMat: v(new T.Matrix4()), uPool: v(null), uRing: v(0), uLampTop: v(100), uSiteAx: v(new T.Vector4(1, 0, 0, 1)), uSiteR: v([new T.Vector4(0, 1e5, 0, 0), new T.Vector4(0, 1e5, 0, 0)]),
 };
 const town = await ringData; if (town) { u.uRing.value = town.meta.r; Object.assign(M, { lanes: town.meta.lanes, junctions: town.meta.junctions }); }
 const pipe = new Pipeline(renderer, u, lite), mat = makeMaterials(u, lite), look = {}; if (lite) bakeNoise(renderer, u);

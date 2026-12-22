@@ -57,9 +57,14 @@ const FLOOR_V = HEAD + '#define VERT\n#define NOTEX\n' + NOISE + PLACE + `unifor
 ${ROOM}void main(){ float ok,off; vP=place(vN,ok,off); vS=vec3(aO.x,off,vP.y-iA.y-iA.w); if(uOnly>-.5&&abs(iB.w-uOnly)>.5) ok=0.; vK=ivec2(aY.z+.5,iB.z+.5); vB=iB; vG=iC.xyz; vR=uLampOn>.001&&vK.x>0&&vK.x<5?near(vK.x==2?iB.x-1.:iB.x):vec3(0); if(vK.x==1&&vK.y==2) vK.x=7; if(vK.x>6) vS.xy=aP.xy+aP.zw*off; vec2 t=vec2(-aP.w,aP.z); vT=vec2(t.x*uAx.x+t.y*uAx.z,t.x*uAx.y+t.y*uAx.w); int p=vK.x; if(p<7&&iB.z<1.5&&iC.y<.5&&(p<1||p>2)){ vec2 n=vec2(aP.z*uAx.x+aP.w*uAx.z,aP.z*uAx.y+aP.w*uAx.w); if(dot(n,normalize(cameraPosition.xz-vP.xz))<(p==3?-.12:-.80)) vP=iA.xyz+vec3(0.,iA.w+iB.y*.5,0.); }      // the far side of a closed storey is never seen: its points go to the axis, so nothing sticks out at the border
   gl_Position=ok>.5?projectionMatrix*viewMatrix*vec4(vP,1.):vec4(2.,2.,2.,1.); }`;
 const FLOOR_D = HEAD + PLACE + `void main(){ vec3 N; float ok,off; vec3 P=place(N,ok,off); gl_Position=ok>.5?projectionMatrix*viewMatrix*vec4(P,1.):vec4(2.,2.,2.,1.); }`;
+// The coating of the glass, uCoat: how much it mirrors when seen straight on, how blue the mirror is, blue of the sky that lies on it from any side, how much brighter the sky is in it. Blue only by day, the mirror until the lamps are lit
+const COAT = `
+uniform vec4 uCoat; float coatDay(){ return smoothstep(.08,.45,uSunDir.y)*(1.-uNight)*(1.-.75*uRain); }
+vec3 coat(vec3 S, vec3 R, float day){ float up=smoothstep(-.03,.12,R.y)*(1.-uLampOn)*(1.-.75*uRain); return S*mix(vec3(1),vec3(.74,.98,1.24),uCoat.y*day)*(1.+uCoat.w*up)+uZenith*uCoat.z*day; }
+`;
 // The windows. Every pane is flat and hangs a little differently, so each one shows its own piece of the city (around.js). What the pane sees passes the
 // balcony first: its ceiling, floor, railing and battens. Behind the glass: a room with daylight that fades inwards, curtains, blinds
-const PANE = AROUND + `
+const PANE = AROUND + COAT + `
 uniform vec2 uPane[88];
 vec4 inside(vec2 p, vec3 d, float seed, float H, float wide, out float far, out float lamp){          // colour of the room, how much of it is a lamp; far: depth in metres, lamp: light of the lamp there
   vec3 lo=vec3(-wide,0.,-4.6), hi=vec3(wide,H,0.), q0=vec3(p,-.03), iv=1./(d+vec3(1e-5)), t=max((lo-q0)*iv,(hi-q0)*iv); float k=min(min(t.x,t.y),t.z), s2=fract(seed*17.3), s3=fract(seed*61.7); vec3 q=q0+d*k; vec4 c;
@@ -73,10 +78,10 @@ vec4 inside(vec2 p, vec3 d, float seed, float H, float wide, out float far, out 
 vec3 pane(float x, float n, float f, vec3 W, float dist, float d, bool hall){
   float i=floor(x), xx=fract(x), H=vB.y-.28, m=vS.x*PERIM, a=h1(vec2(i+vB.w*53.,f*1.3+2.)), b=h1(vec2(f*2.1+7.,i+vB.w*29.)), nz=vS.z/H-.5; int j=int(i+.5); vec2 n2=uPane[hall?j*4+2:j*2+1], t2=vec2(-n2.y,n2.x);
   float px=dist*uEnvC.w, fine=1.-smoothstep(.02,.10,px), ga=(a-.5)*.012+(xx-.5)*(.006+.010*b)+fine*sin(m*1.9+vS.z*.8+a*6.3)*.0014, gb=(b-.5)*.009+nz*(.004+.008*a)+fine*cos(vS.z*2.1+m*.5+b*6.3)*.0014;
-  vec3 N=vec3(n2.x,0.,n2.y), G=normalize(N+vec3(t2.x*ga,gb,t2.y*ga)), R=reflect(W,G), amb=mix(uHorizon,uZenith,.42); float nv=max(-dot(W,G),.02), F=.21+.79*pow(1.-nv,5.), sh=sunShadow(vP,N);
+  vec3 N=vec3(n2.x,0.,n2.y), G=normalize(N+vec3(t2.x*ga,gb,t2.y*ga)), R=reflect(W,G), amb=mix(uHorizon,uZenith,.42); float nv=max(-dot(W,G),.02), day=coatDay(), F0=mix(uCoat.x,.21,uLampOn), F=F0+(1.-F0)*pow(1.-nv,5.), sh=sunShadow(vP,N);
   // the way of the mirrored ray through the balcony
   float B=hall?1.6:1.85+sin(6.28319*(2.*vS.x+f*.052)), nr=max(dot(R.xz,n2),.05), sx=vS.x+dot(R.xz,t2)*B/nr/PERIM, ph=sin(6.28319*(2.*sx+f*.052)); if(!hall) B=1.85+ph; float yy=vS.z+R.y*B/nr, aa=max(px*1.2,.006)+.01;
-  float sd=dot(R,uSunDir); vec3 S=around(vP,R,int(vB.w+.5),vP.y-vS.z,dist,0.)+uGlow*pow(max(sd,0.),22.)*2.2*(1.-uNight);
+  float sd=dot(R,uSunDir); vec3 S=coat(around(vP,R,int(vB.w+.5),vP.y-vS.z,dist,0.),R,day)+uGlow*pow(max(sd,0.),22.)*2.2*(1.-uNight);
   if(!hall){ S*=mix(1.,.80,smoothstep(1.06+aa,1.06-aa,yy)); S=mix(S,amb*vec3(.10,.07,.045),smoothstep(.03+aa,.03,abs(yy-1.08))*.03/(.03+aa*.5)); }
   { float w=PERIM/BATTENS., q=(fract(sx/w*PERIM)-.5)*w, g=.05+.11*min(abs(dot(R.xz,t2))/nr,1.5); S=mix(S,vec3(.36,.19,.09)*(amb*.55+uSunCol*sh*.05)+vR*vec3(.36,.19,.09)*.5,(1.-smoothstep(g-aa,g+aa,abs(q)))*smoothstep(.26,.30,ph)); }
   S=mix(S,vec3(.46,.285,.155)*(amb*mix(.18,.55,clamp((H-vS.z)/max(R.y,.01)*nr/B,0.,1.))+vR*.9),smoothstep(H-aa,H+aa,yy));
@@ -115,12 +120,12 @@ ${ROOM}${PANE}void main(){ gLag=vG.z; int p=vK.x; vec3 N=normalize(vN), c=vec3(.
   else c=vec3(.30,.29,.27)*(.9+.2*fbm3(vP.xz));
   if(vG.x>.001) e+=vec3(1.,.50,.14)*vG.x*mix(5.,1.5,uNight)*(p==0||p==6?1.:p==2||p==1?.10:.03);
   o=vec4(lit(vP,Surf(c,N,rough,spec,ao,0.,e)),1.); }`;
-const RAIL_F = HEAD + LIGHT + AROUND + `in vec3 vP, vN, vS, vR; flat in ivec2 vK; flat in vec4 vB; flat in vec3 vG; in vec2 vT; out vec4 o; const float PERIM=${PER.toFixed(4)};
+const RAIL_F = HEAD + LIGHT + AROUND + COAT + `in vec3 vP, vN, vS, vR; flat in ivec2 vK; flat in vec4 vB; flat in vec3 vG; in vec2 vT; out vec4 o; const float PERIM=${PER.toFixed(4)};
 void main(){ gLag=vG.z; vec3 N=normalize(vN), W=vP-cameraPosition; float dist=length(W); W/=dist; bool front=dot(N,W)<0.; if(!front) N=-N; float m=vS.x*PERIM, px=dist*uEnvC.w, fine=1.-smoothstep(.02,.10,px), i=floor(vS.x*44.), xx=fract(vS.x*44.), a=h1(vec2(i,vB.x+vB.w*31.)); vec2 t2=normalize(vec2(-N.z,N.x));
   float ga=(a-.5)*.02+fine*sin(m*2.3+vS.z*1.1+a*6.)*.002, gb=(fract(a*7.)-.5)*.014+fine*cos(m*.9+vS.z*3.)*.002;
   if(uRain>.01&&px<.02){ vec2 g=vec2(m,vS.z)*26., c=floor(g); float h=h1(c+vB.x*3.); vec2 q=fract(g)-.5-(vec2(h1(c+5.),h1(c+9.))-.5)*.4; float r=.12+.26*fract(h*9.); if(h<uRain*.5&&length(q)<r){ ga+=q.x*2.4; gb+=q.y*2.4; } }      // drops on the glass
-  vec3 G=normalize(N+vec3(t2.x*ga,gb,t2.y*ga)), R=reflect(W,G), amb=mix(uHorizon,uZenith,.42); float F=.085+.915*pow(1.-max(-dot(W,G),.02),5.);
-  vec3 S=front?around(vP,R,int(vB.w+.5),vP.y-vS.z,dist,clamp(log2(max(length(fwidth(R))*uTwS.z*.8,1.)),0.,5.)):amb*vec3(.16,.13,.10)+vR*.25;
+  vec3 G=normalize(N+vec3(t2.x*ga,gb,t2.y*ga)), R=reflect(W,G), amb=mix(uHorizon,uZenith,.42); float day=coatDay(), F0=mix(uCoat.x*.42,.085,uLampOn), F=F0+(1.-F0)*pow(1.-max(-dot(W,G),.02),5.);
+  vec3 S=front?coat(around(vP,R,int(vB.w+.5),vP.y-vS.z,dist,clamp(log2(max(length(fwidth(R))*uTwS.z*.8,1.)),0.,5.)),R,day):amb*vec3(.16,.13,.10)+vR*.25;
   float sd=dot(R,uSunDir), sh=sd>.93?sunShadow(vP,N):0.; S+=uSunCol*sh*(1.-uRain)*(1.-uNight)*(smoothstep(.9985,.9998,sd)*5.+pow(max(sd,0.),160.)*1.);
   float w=fwidth(vS.x*44.), e=min(xx,1.-xx), post=1.-smoothstep(.006,.006+w,e), foot=1.-smoothstep(.055,.055+max(px,.01),vS.z-.05), edge=(1.-smoothstep(.0,.035,e))*fine*.5;      // posts, the metal shoe, the green of the edges
   vec3 body=amb*vec3(.20,.27,.25)+vR*.05; float al=.07+edge*.35, k=max(post*.85,foot*.9); vec3 c=mix(S*F+body*al,mix(vec3(.05,.045,.04),vec3(.17,.155,.14),foot)*(amb*.7+vR*.5),k); al=mix(F+al*(1.-F),1.,k);
@@ -154,7 +159,7 @@ export function clearSite(M, city, rand, u) {
 }
 
 export function buildTowers({ u, mat, main, refl, ground, around, shSt, shFar, lite, inst }) {
-  const v = x => ({ value: x }), ax = { uAx: v(new T.Vector4(...U, ...V)), uOnly: around.only, uPane: v(Array.from({ length: 88 }, (_, i) => { const q = outline(i / 88), n = web(q[2], q[3]); return new T.Vector2(...n); })), ...around.u }, two = { side: T.DoubleSide }, NB = lite ? 132 : 168, near = storey(lite ? 60 : 96, NB, true), far = storey(36, 0, false), rail = new Mesh(); rail.strip(lite ? 60 : 96, 5, [-.12, 1, 0, .05, 0], [-.12, 1, 0, 1.05, 0], [1, 0, 0]);
+  const v = x => ({ value: x }), ax = { uAx: v(new T.Vector4(...U, ...V)), uOnly: around.only, uCoat: v(new T.Vector4(.36, .6, .24, .40)), uPane: v(Array.from({ length: 88 }, (_, i) => { const q = outline(i / 88), n = web(q[2], q[3]); return new T.Vector2(...n); })), ...around.u }, two = { side: T.DoubleSide }, NB = lite ? 132 : 168, near = storey(lite ? 60 : 96, NB, true), far = storey(36, 0, false), rail = new Mesh(); rail.strip(lite ? 60 : 96, 5, [-.12, 1, 0, .05, 0], [-.12, 1, 0, 1.05, 0], [1, 0, 0]);
   const S = 12, data = [], list = []; TOWERS.forEach((t, k) => { const [x, z] = web(...t.at); t.x = x; t.z = z; t.first = list.length; let y = BASE; for (let f = 0; f <= t.n; f++) { const kind = f === 0 ? 0 : f === t.n ? 2 : 1, H = kind === 0 ? 5.4 : kind === 2 ? 4.4 : 3.2; list.push({ t: k, f, y, H }); data.push(x, y, z, 0, f, H, kind, k, 0, 0, 0, 0); y += H; } t.top = y; });
   const D = new Float32Array(data), IA = [['iA', 4, 0], ['iB', 4, 4], ['iC', 4, 8]], g = inst(near, D, S, IA, true), b = g.userData.b, share = q => { const h = new T.InstancedBufferGeometry(); for (const [k, a] of Object.entries(q.attributes)) h.setAttribute(k, a); h.setIndex(q.index); for (const [n, s, o] of IA) h.setAttribute(n, new T.InterleavedBufferAttribute(b, s, o)); h.instanceCount = list.length; return h; };
   const gf = share(far), gr = share(rail.done()), mid = web(-1, 25), ball = new T.Sphere(new T.Vector3(mid[0], 45, mid[1]), 72), put = (geo, m, scenes, order = 0) => { geo.boundingSphere = ball; return [scenes].flat().map(s => { const o = new T.Mesh(geo, m); o.matrixAutoUpdate = false; o.renderOrder = order; s.add(o); return o; }); };
@@ -168,7 +173,7 @@ export function buildTowers({ u, mat, main, refl, ground, around, shSt, shFar, l
   const at = (t, y) => { for (let i = t.first + t.n; i >= t.first; i--) if (y >= D[i * S + 1] + D[i * S + 3] - .3) return i; return t.first; }, one = i => i < 0 ? null : { t: list[i].t, f: Math.min(list[i].f, TOWERS[list[i].t].n - 1) };
   around.place(TOWERS);
   return {
-    towers: TOWERS, mirrored, flat: pm, get pick() { return pick; }, get moving() { return moving; }, top: Math.max(...TOWERS.map(t => t.top)),
+    towers: TOWERS, mirrored, flat: pm, coat: ax.uCoat.value, get pick() { return pick; }, get moving() { return moving; }, top: Math.max(...TOWERS.map(t => t.top)),
     // the storey at a point of the picture (world metres), or null
     hit(p) { for (const t of TOWERS) { const [a, c] = local(p.x - t.x, p.z - t.z); if (sdf(a, c) < 3.4 && p.y > .5 && p.y < t.top + LIFT + 1) return one(at(t, p.y)); } return null; },
     // the same for a ray, without what stands in front: only for the mouse passing over
