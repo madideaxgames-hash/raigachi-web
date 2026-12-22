@@ -1,20 +1,20 @@
 // Raigachi in the browser: a small city engine over three.js (WebGL 2). Data: tools/web_pack.py.
 import * as T from '../vendor/three.module.js';
 import { OrbitControls } from '../vendor/OrbitControls.js';
-import { loadCity } from './data.js?v=61873f9d';
-import { makeMaterials } from './materials.js?v=61873f9d';
-import { Pipeline } from './pipeline.js?v=61873f9d';
-import { Traffic } from './traffic.js?v=61873f9d';
-import { setTime } from './light.js?v=61873f9d';
-import { People } from './people.js?v=61873f9d';
-import { bakeSky } from './skylight.js?v=61873f9d';
-import { isLite, bakeNoise, parts, breath } from './lite.js?v=61873f9d';
-import { loadRing, buildRing, ORBIT } from './ring.js?v=61873f9d';
-import { clearSite, buildTowers, AREA } from './towers.js?v=61873f9d';
-import { Around } from './around.js?v=61873f9d';
-import { SHRUBS, shrubGeo } from './shrub.js?v=61873f9d';
-import { makeCard } from './card.js?v=61873f9d';
-import { countStats } from './stats.js?v=61873f9d';
+import { loadCity } from './data.js?v=9fe80f6b';
+import { makeMaterials } from './materials.js?v=9fe80f6b';
+import { Pipeline } from './pipeline.js?v=9fe80f6b';
+import { Traffic } from './traffic.js?v=9fe80f6b';
+import { setTime } from './light.js?v=9fe80f6b';
+import { People } from './people.js?v=9fe80f6b';
+import { bakeSky } from './skylight.js?v=9fe80f6b';
+import { isLite, bakeNoise, parts, breath } from './lite.js?v=9fe80f6b';
+import { loadRing, buildRing, ORBIT } from './ring.js?v=9fe80f6b';
+import { clearSite, buildTowers, AREA } from './towers.js?v=9fe80f6b';
+import { Around } from './around.js?v=9fe80f6b';
+import { SHRUBS, shrubGeo } from './shrub.js?v=9fe80f6b';
+import { makeCard } from './card.js?v=9fe80f6b';
+import { countStats } from './stats.js?v=9fe80f6b';
 
 const $ = id => document.getElementById(id), Q = new URLSearchParams(location.search), v = x => ({ value: x }), V3 = (...a) => new T.Vector3(...a);
 const canvas = $('c'), renderer = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false, depth: false });

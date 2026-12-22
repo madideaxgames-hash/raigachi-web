@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Statistics · Aphelion</title>
 <meta name="robots" content="noindex">
-<meta name="stats" content="">
+<meta name="stats" content="https://script.google.com/macros/s/AKfycbxLdCWVpkoC2NbSF0OYrNF-P6uzlxgD3MBetQrLOxMV7QbMUgmLFPU7vn1Lax8Xr-_B/exec">
 <link rel="icon" href="data:,">
 <style>
   :root { color-scheme: light; --page: #f9f9f9; --card: #fff; --ink: #191919; --dim: #666; --line: #e7e7e7; --base: #c2c2c2; --none: #eeeff1; --go: #1b64be; --mark: #257de0; --p2: #f47230; --p3: #00b894;
@@ -39,7 +39,7 @@
 </head>
 <body>
 <div class="wrap">
-  <header><h1>Statistics</h1><a href="./" target="city">Open the 3D city</a><a href="./crm.html" id="crm" hidden>Apartments</a><button class="link" id="csv" hidden>Download for Excel</button><span id="say" role="status">Loading</span></header>
+  <header><h1>Statistics</h1><a href="./" target="city">Open the 3D city</a><a href="./crm.html" id="crm" hidden>Apartments</a><button class="link" id="csv" hidden>Download for Excel</button><a id="web" target="_blank" hidden>On the internet</a><span id="say" role="status">Loading</span></header>
   <p id="note" role="note" hidden></p>
   <form id="door" class="card" hidden><label for="key"><b>The key of the statistics</b></label><input id="key" type="password" autocomplete="current-password"><button>Show</button></form>
   <div id="body" hidden>
@@ -63,7 +63,7 @@
 <div id="tip" role="tooltip" hidden></div>
 <script>if (/SamsungBrowser/.test(navigator.userAgent)) document.documentElement.classList.add('dark');   // its dark theme repaints light pages and tells nobody</script>
 <script type="module">
-import { ALL, DOORS, FLOORS, SIDE, STATUS, idOf, loadTable, number } from './src/flats.js?v=61873f9d';
+import { ALL, DOORS, FLOORS, SIDE, STATUS, idOf, loadTable, number } from './src/flats.js?v=9fe80f6b';
 const $ = id => document.getElementById(id), el = (tag, set = {}, ...kids) => { const e = Object.assign(document.createElement(tag), set); e.append(...kids); return e; };
 // a spot of a colour from the style: Samsung's browser repaints the backgrounds of a page at night, but not a canvas
 const ink = (name, c = '') => { const e = el('canvas', { width: 1, height: 1, className: c }), g = e.getContext('2d'); g.fillStyle = getComputedStyle(document.documentElement).getPropertyValue(name).trim(); g.fillRect(0, 0, 1, 1); return e; };
@@ -84,7 +84,7 @@ async function get() {
 }
 async function load() {
   if (away && !sample && !secret.key) { $('door').hidden = false; say(''); return; }
-  $('body').classList.add('old'); try { [data, table] = await Promise.all([get(), loadTable().catch(() => ({}))]); $('door').hidden = true; if (!data[from]) from = data.site ? 'site' : 'home'; $('note').hidden = !sample && !data.error; $('note').textContent = sample ? `This is an example with random numbers, not real visitors.${url ? '' : ' Real visits are not collected on this site yet.'}` : data.error ?? ''; $('body').hidden = false; $('csv').hidden = false; draw(); say(`Updated at ${new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`); }
+  $('body').classList.add('old'); try { [data, table] = await Promise.all([get(), loadTable().catch(() => ({}))]); $('door').hidden = true; if (!data[from]) from = data.site ? 'site' : 'home'; $('note').hidden = !sample && !data.error; $('note').textContent = sample ? `This is an example with random numbers, not real visitors.${url ? '' : ' Real visits are not collected on this site yet.'}` : data.error ?? ''; $('body').hidden = false; $('csv').hidden = false; $('web').hidden = !data.link; if (data.link) $('web').href = data.link; draw(); say(`Updated at ${new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`); }
   catch (e) { if (e.door) { $('door').hidden = false; $('body').hidden = true; say('The key does not fit'); } else say(e instanceof TypeError ? 'No connection' : e.message); } $('body').classList.remove('old');
 }
 const say = t => { $('say').textContent = t; };
@@ -92,7 +92,7 @@ $('door').onsubmit = e => { e.preventDefault(); secret.key = $('key').value.trim
 
 // counting --------------------------------------------------------------------------------------------------------------------
 function count() {
-  const now = Date.now(), all = data[from] ?? [], first = all.reduce((m, r) => Math.min(m, r[0]), now), t0 = { day: start(now), week: dayOf(now, -6), month: dayOf(now, -29), all: start(first) }[when], rows = all.filter(r => r[0] >= t0), C = { t0, now, visits: new Set(), dev: {}, spent: 0, n: 0, s: 0, modes: [0, 0, 0], who: new Set(), f: new Map(flats.map(f => [f.id, { ...f, n: 0, s: 0, m: [0, 0, 0], who: new Set() }])) };
+  const now = Date.now(), all = (data[from] ?? []).filter(r => r[1].startsWith('test0') === Q.has('test')), first = all.reduce((m, r) => Math.min(m, r[0]), now), t0 = { day: start(now), week: dayOf(now, -6), month: dayOf(now, -29), all: start(first) }[when], rows = all.filter(r => r[0] >= t0), C = { t0, now, visits: new Set(), dev: {}, spent: 0, n: 0, s: 0, modes: [0, 0, 0], who: new Set(), f: new Map(flats.map(f => [f.id, { ...f, n: 0, s: 0, m: [0, 0, 0], who: new Set() }])) };
   const long = Math.round((start(now) - t0) / DAY) + 1, week = when === 'all' && long > 62, bins = when === 'day' ? Array.from({ length: 24 }, (_, h) => { const d = new Date(t0); d.setHours(h); return +d; }) : Array.from({ length: week ? Math.ceil(long / 7) : long }, (_, i) => dayOf(t0, i * (week ? 7 : 1))); C.kind = when === 'day' ? 'hour' : week ? 'week' : 'day'; C.bins = bins.map(t => ({ t, who: new Set(), n: 0 }));
   for (const [t, v, d, id, n, s, ...m] of rows) {
     let i = bins.length - 1; while (i > 0 && bins[i] > t) i--; const b = C.bins[i]; if (!C.visits.has(v)) { C.visits.add(v); C.dev[d] = (C.dev[d] ?? 0) + 1; b.who.add(v); }
