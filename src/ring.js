@@ -2,15 +2,15 @@
 // trees are flat pictures taken of the real models at the start, the ground is one picture, the light of the street lamps another one.
 // Data: tools/web_ring.py. At the edge everything melts into the haze.
 import * as T from '../vendor/three.module.js';
-import { unpack } from './data.js';
-import { HEAD, LIGHT, WINDOW } from './glsl.js';
-import { GROUND_C, TREE_V, TREE_F } from './materials.js';
+import { unpack } from './data.js?v=5f730b5a';
+import { HEAD, LIGHT, WINDOW } from './glsl.js?v=5f730b5a';
+import { GROUND_C, TREE_V, TREE_F } from './materials.js?v=5f730b5a';
 
 export const ORBIT = 600;                                          // metres from the middle: the camera goes no further
 const TYPES = { f32: Float32Array, u32: Uint32Array, u16: Uint16Array, i8: Int8Array, u8: Uint8Array, i16: Int16Array }, v = x => ({ value: x });
 export async function loadRing(name) {
-  const at = f => new URL('../assets/' + name + '_ring' + f, import.meta.url), pic = async (f, flip) => { const t = new T.Texture(await createImageBitmap(await (await fetch(at(f))).blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })); t.flipY = false; t.colorSpace = T.NoColorSpace; t.generateMipmaps = true; t.minFilter = T.LinearMipmapLinearFilter; t.needsUpdate = true; return t; };
-  const [meta, bin, ground, mask, light] = await Promise.all([fetch(at('.json')).then(r => r.json()), fetch(at('.bin')).then(r => r.arrayBuffer()).then(async b => (await unpack(new Uint8Array(b))).buffer), pic('_ground.webp'), pic('_mask.webp'), pic('_light.webp')]);
+  const at = f => new URL('../assets/' + name + '_ring' + f, import.meta.url), pic = async (f, flip) => { const t = new T.Texture(await createImageBitmap(await (await fetch(at(f), { cache: 'no-cache' })).blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })); t.flipY = false; t.colorSpace = T.NoColorSpace; t.generateMipmaps = true; t.minFilter = T.LinearMipmapLinearFilter; t.needsUpdate = true; return t; };
+  const [meta, bin, ground, mask, light] = await Promise.all([fetch(at('.json'), { cache: 'no-cache' }).then(r => r.json()), fetch(at('.bin'), { cache: 'no-cache' }).then(r => r.arrayBuffer()).then(async b => (await unpack(new Uint8Array(b))).buffer), pic('_ground.webp'), pic('_mask.webp'), pic('_light.webp')]);
   return { meta, ground, mask, light, arr: k => { const q = meta.views[k]; return new TYPES[q[0]](bin, q[1], q[2]); } };
 }
 

@@ -1,6 +1,6 @@
 // One flat: its card with the plan, its light on the tower and the view from its balcony. The numbers come from flats.js, what is sold from the table (crm.html).
 import * as T from '../vendor/three.module.js';
-import { DOORS, FLOORS, SIDE, SIGN, STATUS, balcony, describe, from, idOf, loadPlan, loadTable, number, outline, parse, planPicture, stand } from './flats.js';
+import { DOORS, FLOORS, SIDE, SIGN, STATUS, balcony, describe, from, idOf, loadPlan, loadTable, number, outline, parse, planPicture, stand } from './flats.js?v=5f730b5a';
 
 const NS = 'http://www.w3.org/2000/svg', svg = (tag, at = {}, ...kids) => { const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, at[k]); e.append(...kids); return e; };
 const line = p => p.map(q => q.map(v => v.toFixed(2)).join(' ')).join(' L'), mix = (a, b, k) => a + (b - a) * k, near = a => Math.atan2(Math.sin(a), Math.cos(a)), soft = k => k * k * (3 - 2 * k), clamp = (x, a, b) => Math.min(Math.max(x, a), b);
@@ -16,17 +16,17 @@ export function makeCard({ canvas, cam, ctl, towers, flyTo, stopFly, stopSpin, s
   loadPlan().then(p => { plan = p; if (flat) fill(); }).catch(e => console.error(e)); read();
   if ('BroadcastChannel' in window) new BroadcastChannel('flats').onmessage = read; document.addEventListener('visibilitychange', () => { if (!document.hidden) read(); }); setInterval(() => { if (!document.hidden && (flat || towers.pick)) read(); }, 30000);
 
-  // labels over the flats of the open storey ---------------------------------------------------------------------------------
-  const tags = DOORS.map(q => { const b = document.createElement('button'); b.className = 'flat'; b.append(document.createElement('i'), document.createElement('span')); b.onclick = () => { const p = towers.pick; if (p) open({ t: p.t, f: p.f, q }, 'inside'); }; $('flats').append(b); return { q, b, s: '' }; });
-  function marks() { const p = towers.pick; if (!p?.f) return; for (const g of tags) { const no = number(p.f, g.q), [s] = of({ t: p.t, f: p.f, q: g.q }), key = no + s; if (g.s === key) continue; g.s = key; g.b.lastChild.textContent = no; g.b.dataset.state = s; g.b.setAttribute('aria-label', `Apartment ${no}${s ? ', ' + STATUS[s].toLowerCase() : ''}`); } }
+  // a small card over every flat of the open storey: its number and what it costs, a tap opens it; with a flat chosen only the numbers of the others stay ------
+  const tags = DOORS.map(q => { const b = document.createElement('button'); b.className = 'flat'; b.append(...['i', 'span', 'small', 'em'].map(n => document.createElement(n))); b.onclick = () => { const p = towers.pick; if (p) open({ t: p.t, f: p.f, q }, 'inside'); }; $('flats').append(b); return { q, b, no: b.children[1], say: b.children[2], s: '' }; });
+  function marks() { const p = towers.pick; if (!p?.f) return; for (const g of tags) { const no = number(p.f, g.q), [s, price] = of({ t: p.t, f: p.f, q: g.q }), key = [no, s, price].join(); if (g.s === key) continue; g.s = key; g.half = 0; g.no.textContent = no; g.say.textContent = s === 'available' && price || STATUS[s] || 'Open'; g.b.dataset.state = s; g.b.setAttribute('aria-label', `Apartment ${no}${s ? ', ' + STATUS[s].toLowerCase() : ''}`); } }
   const w3 = V(), eye = V();
   function place() {
-    const p = towers.pick, on = p?.f && !look && !swing && (mode === 'tower' || !p.shut && !towers.moving); if (on) marks(); const w = on && towers.where(p);
+    const p = towers.pick, on = p?.f && !look && !swing && (mode === 'tower' || !p.shut && !towers.moving); if (on) marks(); const w = on && towers.where(p); if (self.big !== !flat) { self.big = !flat; $('flats').classList.toggle('big', !flat); for (const g of tags) g.half = 0; }
     for (const g of tags) {
-      const mine = flat?.q === g.q; let see = on && (mode !== 'tower' || mine); if (see) {
+      const mine = flat?.q === g.q; let see = on && (mode === 'tower') === mine; if (see) {
         if (mode === 'tower') { const [x, z, a, b] = outline(from(g.q) + .125), n = towers.turn(a, b), [X, Z] = towers.at(p.t, x + a * 3, z + b * 3); w3.set(X, w.y + 6.6, Z); see = n[0] * (cam.position.x - X) + n[1] * (cam.position.z - Z) > 0; }
-        else { const [a, b] = SIGN[g.q], [X, Z] = towers.at(p.t, a * 6.6, b * 5.3); w3.set(X, w.y + 1.7, Z); }
-        eye.copy(w3).project(cam); see &&= eye.z < 1; if (see) g.b.style.transform = `translate(${((eye.x + 1) / 2 * innerWidth).toFixed(1)}px,${((1 - eye.y) / 2 * innerHeight).toFixed(1)}px) translate(-50%,-50%)`; }
+        else { const [a, b] = SIGN[g.q], [X, Z] = towers.at(p.t, a * 6.6, b * 5.3); w3.set(X, w.y + (flat ? 1.7 : 1), Z); }
+        eye.copy(w3).project(cam); see &&= eye.z < 1; if (see) { const x = (eye.x + 1) / 2 * innerWidth, y = (1 - eye.y) / 2 * innerHeight; g.half ||= g.b.offsetWidth / 2; const m = g.half + 8, X = !flat && x > -30 && x < innerWidth + 30 ? clamp(x, m, innerWidth - m) : x, tip = clamp(x - X, 18 - g.half, g.half - 18).toFixed(1), z = String(Math.round((1 - eye.z) * 1e5)); g.b.style.transform = `translate(${X.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,var(--lift))`; if (g.tip !== tip) g.b.style.setProperty('--tip', (g.tip = tip) + 'px'); if (g.z !== z) g.b.style.zIndex = g.z = z; } }
       if (g.see !== see) { g.see = see; g.b.classList.toggle('on', !!see); g.b.inert = !see; } if (g.mine !== mine) { g.mine = mine; g.b.setAttribute('aria-pressed', mine); } }
   }
 

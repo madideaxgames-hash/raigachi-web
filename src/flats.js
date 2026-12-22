@@ -30,7 +30,7 @@ export function stand(f, q, bad = () => 0) {
 }
 
 const base = new URL('../assets/', import.meta.url), list = (a, e = 'and') => a.length > 1 ? `${a.slice(0, -1).join(', ')} ${e} ${a.at(-1)}` : a[0];
-export const loadPlan = () => fetch(new URL('plan.json', base)).then(r => r.json());        // rooms and their areas: tools/web_plan.py
+export const loadPlan = () => fetch(new URL('plan.json', base), { cache: 'no-cache' }).then(r => r.json());        // rooms and their areas: tools/web_plan.py
 export const loadTable = () => fetch(new URL('flats.json', base), { cache: 'no-cache' }).then(r => { if (!r.ok) throw Error(r.status); return r.json(); });     // status and price: the table, crm.html
 export const planPicture = new URL('plan.webp', base).href;
 // what is said about a flat; only what the model really has

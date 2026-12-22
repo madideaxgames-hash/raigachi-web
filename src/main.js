@@ -1,19 +1,19 @@
 // Raigachi in the browser: a small city engine over three.js (WebGL 2). Data: tools/web_pack.py.
 import * as T from '../vendor/three.module.js';
 import { OrbitControls } from '../vendor/OrbitControls.js';
-import { loadCity } from './data.js';
-import { makeMaterials } from './materials.js';
-import { Pipeline } from './pipeline.js';
-import { Traffic } from './traffic.js';
-import { setTime } from './light.js';
-import { People } from './people.js';
-import { bakeSky } from './skylight.js';
-import { isLite, bakeNoise, parts } from './lite.js';
-import { loadRing, buildRing, ORBIT } from './ring.js';
-import { clearSite, buildTowers, AREA } from './towers.js';
-import { Around } from './around.js';
-import { SHRUBS, shrubGeo } from './shrub.js';
-import { makeCard } from './card.js';
+import { loadCity } from './data.js?v=5f730b5a';
+import { makeMaterials } from './materials.js?v=5f730b5a';
+import { Pipeline } from './pipeline.js?v=5f730b5a';
+import { Traffic } from './traffic.js?v=5f730b5a';
+import { setTime } from './light.js?v=5f730b5a';
+import { People } from './people.js?v=5f730b5a';
+import { bakeSky } from './skylight.js?v=5f730b5a';
+import { isLite, bakeNoise, parts } from './lite.js?v=5f730b5a';
+import { loadRing, buildRing, ORBIT } from './ring.js?v=5f730b5a';
+import { clearSite, buildTowers, AREA } from './towers.js?v=5f730b5a';
+import { Around } from './around.js?v=5f730b5a';
+import { SHRUBS, shrubGeo } from './shrub.js?v=5f730b5a';
+import { makeCard } from './card.js?v=5f730b5a';
 
 const $ = id => document.getElementById(id), Q = new URLSearchParams(location.search), v = x => ({ value: x }), V3 = (...a) => new T.Vector3(...a);
 const canvas = $('c'), renderer = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false, depth: false });
@@ -212,7 +212,8 @@ if (towers) {
   const at = e => [e.clientX / innerWidth, 1 - e.clientY / innerHeight], bump = n => { const p = towers.pick; if (p) choose({ t: p.t, f: Math.min(Math.max(p.f + n, 0), towers.towers[p.t].n - 1) }); };
   canvas.addEventListener('pointerdown', e => { fly = null; fingers++; down = fingers === 1 ? { x: e.clientX, y: e.clientY, t: e.timeStamp } : null; });
   const end = e => { fingers = Math.max(fingers - 1, 0); if (e.type === 'pointerup' && down && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 9 && e.timeStamp - down.t < 600 && home.outside && !home.busy) { const q = pipe.point(...at(e), cam); if (!q || !home.tap(q)) choose(q && towers.hit(q)); } down = null; };
-  canvas.addEventListener('pointerup', end); canvas.addEventListener('pointercancel', end); canvas.addEventListener('wheel', () => { fly = null; }, { passive: true });
+  canvas.addEventListener('pointerup', end); canvas.addEventListener('pointercancel', end); canvas.addEventListener('touchend', e => { if (e.cancelable) e.preventDefault(); }, { passive: false });        // else the browser sends a click after the touch, and it hits what has just appeared under the finger
+  canvas.addEventListener('wheel', () => { fly = null; }, { passive: true });
   canvas.addEventListener('pointermove', e => { mouse = e.pointerType === 'mouse' && !e.buttons ? at(e) : null; }); canvas.addEventListener('pointerleave', () => { mouse = null; towers.over(null); });
   $('up').onclick = () => home.on ? home.bump(1) : bump(1); $('dn').onclick = () => home.on ? home.bump(-1) : bump(-1); $('shut').onclick = () => home.on ? home.leave() : choose(null);
   addEventListener('keydown', e => { if (!towers.pick || e.target === slider) return; const b = home.on ? home.bump : bump; if (e.key === 'ArrowUp') b(1); else if (e.key === 'ArrowDown') b(-1); else if (e.key === 'Escape') { const { t, f } = towers.pick; if (!home.on) choose(null); else if (home.mode === 'view') home.leave(); else choose({ t, f }); } });

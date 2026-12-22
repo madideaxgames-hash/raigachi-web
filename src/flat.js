@@ -2,8 +2,8 @@
 // No textures but the rugs: plain colours, wood grain and marble by formula, and light baked into the points (open sky, lamps of the evening).
 // The file comes after the city is on the screen and is drawn only while a storey is open.
 import * as T from '../vendor/three.module.js';
-import { HEAD, LIGHT } from './glsl.js';
-import { unpack } from './data.js';
+import { HEAD, LIGHT } from './glsl.js?v=5f730b5a';
+import { unpack } from './data.js?v=5f730b5a';
 
 const MAX = 3;                          // storeys furnished at once: the open one and those just being covered
 const TURN = `vec3 turn(vec3 q){ return vec3(q.x*uAx.x+q.z*uAx.z,q.y,q.x*uAx.y+q.z*uAx.w); }\n`;
@@ -40,7 +40,7 @@ export function openFlat({ mat, ax, main, shadow, ball, edge }) {
   const at = Array.from({ length: MAX }, () => new T.Vector4(0, -50, 0, 0)), late = new Array(MAX).fill(0), uIn = { value: at }, uLag = { value: late }, uPart = { value: new T.Vector2() }, many = [], count = n => { for (const [g, k] of many) g.instanceCount = k * n; };
   const put = (g, m, to = all) => { g.boundingSphere = ball; const o = new T.Mesh(g, m); o.matrixAutoUpdate = false; to.add(o); };
   const load = async () => {
-    const [raw, pic] = await Promise.all([fetch(new URL('flat.bin', base)).then(r => r.arrayBuffer()), fetch(new URL('flat_rugs.webp', base)).then(r => r.blob()).then(b => createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }))]);
+    const [raw, pic] = await Promise.all([fetch(new URL('flat.bin', base), { cache: 'no-cache' }).then(r => r.arrayBuffer()), fetch(new URL('flat_rugs.webp', base), { cache: 'no-cache' }).then(r => r.blob()).then(b => createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }))]);
     const b = (await unpack(new Uint8Array(raw))).slice().buffer, [nv, ni, w, h] = new Uint32Array(b, 0, 4), px = new Float32Array(b, 16, 1)[0]; let at = 20; const take = (C, n) => { const a = new C(b, at, n); at += a.byteLength; return a; };
     const g = new T.InstancedBufferGeometry(); many.push([g, 4]); g.setAttribute('aP', new T.BufferAttribute(take(Int16Array, nv * 4), 4)); g.setAttribute('aN', new T.BufferAttribute(take(Int8Array, nv * 4), 4)); g.setAttribute('aC', new T.BufferAttribute(take(Uint8Array, nv * 4), 4, true)); g.setIndex(new T.BufferAttribute(take(Uint16Array, ni), 1)); at += -at & 3;
     const map = new T.DataTexture(take(Uint8Array, w * h * 2), w, h, T.RGFormat); map.magFilter = map.minFilter = T.LinearFilter; map.unpackAlignment = 1; map.needsUpdate = true;

@@ -1,7 +1,7 @@
 // Loads the packed piece: <name>.json (what is where) and <name>.bin (typed arrays), textures.
 import * as T from '../vendor/three.module.js';
-import { PALMS, palmGeo, palmSize, palmPaint } from './palm.js';
-import { shrubPaint } from './shrub.js';
+import { PALMS, palmGeo, palmSize, palmPaint } from './palm.js?v=5f730b5a';
+import { shrubPaint } from './shrub.js?v=5f730b5a';
 const TYPES = { f32: Float32Array, u32: Uint32Array, u16: Uint16Array, i8: Int8Array, u8: Uint8Array, i16: Int16Array };
 
 // tools/web_site.py packs the .bin files with gzip (the first bytes tell); a server may also have unpacked them already
@@ -9,8 +9,8 @@ export const unpack = async a => a[0] === 0x1f && a[1] === 0x8b ? new Uint8Array
 
 export async function loadCity(name, onProgress, lite) {
   const base = new URL('../assets/', import.meta.url);
-  const meta = await (await fetch(new URL(name + '.json', base))).json();
-  const res = await fetch(new URL(name + '.bin', base));
+  const meta = await (await fetch(new URL(name + '.json', base), { cache: 'no-cache' })).json();
+  const res = await fetch(new URL(name + '.bin', base), { cache: 'no-cache' });
   const total = +res.headers.get('content-length') || 1.6e7, rd = res.body.getReader(), parts = []; let got = 0;
   for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; onProgress(Math.min(got / total, 1) * .8); }
   const raw = new Uint8Array(got); let o = 0; for (const p of parts) { raw.set(p, o); o += p.length; } const all = await unpack(raw);
@@ -25,7 +25,7 @@ export async function loadCity(name, onProgress, lite) {
     if (has(k + '.i')) g.setIndex(new T.BufferAttribute(arr(k + '.i'), 1));
     return g;
   };
-  const bitmap = async f => createImageBitmap(await (await fetch(new URL(f, base))).blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+  const bitmap = async f => createImageBitmap(await (await fetch(new URL(f, base), { cache: 'no-cache' })).blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
   const pixels = async f => { const b = await bitmap(f), c = new OffscreenCanvas(b.width, b.height), x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(b, 0, 0); return x.getImageData(0, 0, b.width, b.height); };
   const texture = async (f, srgb = false, wrap = T.ClampToEdgeWrapping) => {
     const t = new T.Texture(await bitmap(f)); t.flipY = false; t.premultiplyAlpha = false; t.colorSpace = srgb ? T.SRGBColorSpace : T.NoColorSpace;
