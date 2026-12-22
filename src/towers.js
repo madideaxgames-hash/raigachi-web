@@ -3,12 +3,12 @@
 // each with its own shift of the wave, so the battens climb the tower as ribbons. A storey can be picked: it glows, the ones above it
 // rise and the plan inside is seen. The plan and the flats are only an example, not the client's data.
 import * as T from '../vendor/three.module.js';
-import { HEAD, LIGHT, NOISE, WATER } from './glsl.js?v=8d53d33f';
-import { AROUND } from './around.js?v=8d53d33f';
-import { openFlat } from './flat.js?v=8d53d33f';
-import { plant } from './shrub.js?v=8d53d33f';
-import { buildAntennas } from './antenna.js?v=8d53d33f';
-import { R, AX, AZ, PER, S0, TURN, outline } from './flats.js?v=8d53d33f';
+import { HEAD, LIGHT, NOISE, WATER } from './glsl.js?v=117049e5';
+import { AROUND } from './around.js?v=117049e5';
+import { openFlat } from './flat.js?v=117049e5';
+import { plant } from './shrub.js?v=117049e5';
+import { buildAntennas } from './antenna.js?v=117049e5';
+import { R, AX, AZ, PER, S0, TURN, outline } from './flats.js?v=117049e5';
 
 const LIFT = 16, BASE = .42;
 export const AREA = Math.round((2 * (AX + R)) * (2 * (AZ + R)) - (4 - Math.PI) * R * R);
@@ -35,7 +35,7 @@ function storey(N, battens, fine) {
 }
 
 const PLACE = `
-uniform vec4 uAx; uniform float uOnly; in vec4 aP, aO, aY; in vec3 aM; in vec4 iA, iB, iC;       // iA: place, rise; iB: storey, height, kind (0 hall, 1 flats, 2 roof), tower; iC: glow, open, metres back to where the shadow map saw it, the chosen flat (0: the whole storey)
+uniform vec4 uAx; uniform float uOnly; uniform vec2 uHide; in vec4 aP, aO, aY; in vec3 aM; in vec4 iA, iB, iC;       // iA: place, rise; iB: storey, height, kind (0 hall, 1 flats, 2 roof), tower; iC: glow, open, metres back to where the shadow map saw it, the chosen flat (0: the whole storey)
 const float PERIM=${PER.toFixed(4)};
 float phase(float s,float f){ return 6.28319*(2.*s+f*.052); }
 vec3 place(out vec3 N, out float ok, out float off){ float k=iB.z, ph=phase(aO.x,iB.x), sn=sin(ph); bool flat_=k<.5; float B=flat_?.9:1.85+1.*sn, dB=flat_?0.:1.*12.56637*cos(ph)/PERIM, wO=k<.5?-.7:k>1.5?-4.4:0.; int p=int(aY.z+.5); ok=1.;
@@ -48,7 +48,7 @@ const ROOM = `vec3 roomAt(float n, float f){ if(vK.y==0) return vec3(1.,.70,.40)
 vec3 near(float f){ float x=vS.x*22.-.5, n=floor(x); return mix(roomAt(n,f),roomAt(n+1.,f),smoothstep(.2,.8,x-n))*uWinGlow*uLampOn; }          // light of the rooms on the balcony
 `;
 const FLOOR_V = HEAD + '#define VERT\n#define NOTEX\n' + NOISE + PLACE + `uniform float uLit, uWinGlow; out vec3 vP, vN, vS, vR; flat out ivec2 vK; flat out vec4 vB; flat out vec4 vG; out vec2 vT;
-${ROOM}void main(){ float ok,off; vP=place(vN,ok,off); vS=vec3(aO.x,off,vP.y-iA.y-iA.w); if(uOnly>-.5&&abs(iB.w-uOnly)>.5) ok=0.; vK=ivec2(aY.z+.5,iB.z+.5); vB=iB; vG=iC; vR=uLampOn>.001&&vK.x>0&&vK.x<5?near(vK.x==2?iB.x-1.:iB.x):vec3(0); if(vK.x==1&&vK.y==2) vK.x=7; if(vK.x>6) vS.xy=aP.xy+aP.zw*off; vec2 t=vec2(-aP.w,aP.z); vT=vec2(t.x*uAx.x+t.y*uAx.z,t.x*uAx.y+t.y*uAx.w); int p=vK.x; if(p<7&&iB.z<1.5&&iC.y<.5&&(p<1||p>2)&&distance(cameraPosition.xz,iA.xz)>17.5){ vec2 n=vec2(aP.z*uAx.x+aP.w*uAx.z,aP.z*uAx.y+aP.w*uAx.w); if(dot(n,normalize(cameraPosition.xz-vP.xz))<(p==3?-.12:-.80)) vP=iA.xyz+vec3(0.,iA.w+iB.y*.5,0.); }      // the far side of a closed storey is never seen: its points go to the axis, so nothing sticks out at the border
+${ROOM}void main(){ float ok,off; vP=place(vN,ok,off); vS=vec3(aO.x,off,vP.y-iA.y-iA.w); if(uOnly>-.5&&abs(iB.w-uOnly)>.5) ok=0.; if(uOnly<-.5&&uHide.y>.999&&abs(iB.w-uHide.x)<.5) ok=0.; vK=ivec2(aY.z+.5,iB.z+.5); vB=iB; vG=iC; vR=uLampOn>.001&&vK.x>0&&vK.x<5?near(vK.x==2?iB.x-1.:iB.x):vec3(0); if(vK.x==1&&vK.y==2) vK.x=7; if(vK.x>6) vS.xy=aP.xy+aP.zw*off; vec2 t=vec2(-aP.w,aP.z); vT=vec2(t.x*uAx.x+t.y*uAx.z,t.x*uAx.y+t.y*uAx.w); int p=vK.x; if(p<7&&iB.z<1.5&&iC.y<.5&&(p<1||p>2)&&distance(cameraPosition.xz,iA.xz)>17.5){ vec2 n=vec2(aP.z*uAx.x+aP.w*uAx.z,aP.z*uAx.y+aP.w*uAx.w); if(dot(n,normalize(cameraPosition.xz-vP.xz))<(p==3?-.12:-.80)) vP=iA.xyz+vec3(0.,iA.w+iB.y*.5,0.); }      // the far side of a closed storey is never seen: its points go to the axis, so nothing sticks out at the border
   gl_Position=ok>.5?projectionMatrix*viewMatrix*vec4(vP,1.):vec4(2.,2.,2.,1.); }`;
 const FLOOR_D = HEAD + PLACE + `void main(){ vec3 N; float ok,off; vec3 P=place(N,ok,off); gl_Position=ok>.5?projectionMatrix*viewMatrix*vec4(P,1.):vec4(2.,2.,2.,1.); }`;
 // The coating of the glass, uCoat: how much it mirrors when seen straight on, how blue the mirror is, blue of the sky that lies on it from any side, how much brighter the sky is in it. Blue only by day, the mirror until the lamps are lit
@@ -93,12 +93,19 @@ vec3 pane(float x, float n, float f, vec3 W, float dist, float d, bool hall){
   vec3 col=I*mix(vec3(.78,.86,.84),vec3(1.02,1.,.94),uLampOn)*(1.-F)*mix(.45,1.,smoothstep(.03,.17,d))+(S*vec3(.95,1.,1.02)+sun)*F; if(gl>.001) col+=vec3(1.,.50,.14)*gl*mix(5.,1.5,uNight)*(vG.w>.5&&vG.y<.5?.30:.03);
   return mix(col,mix(uHorizon,uVoid,.35),1.-exp(-dist*uFog*exp(-max(vP.y,0.)*.012))); }
 `;
-const FLOOR_F = HEAD + LIGHT + WATER + `uniform vec4 uAx;
+// a tower that stands between the camera and the open storey melts away: uHide is its number and how far it is gone
+const MELT = `uniform vec2 uHide; float melt(){ return fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715)))); }
+`;
+const FLOOR_F = HEAD + LIGHT + WATER + MELT + `uniform vec4 uAx;
 in vec3 vP, vN, vS, vR; flat in ivec2 vK; flat in vec4 vB; flat in vec4 vG; in vec2 vT; out vec4 o; const float PERIM=${PER.toFixed(4)};
 // the glow of a chosen storey, or of one flat in it: a quarter of the storey
 float gl;
 float glow(){ if(vG.w<.5) return vG.x; float q=vK.x>6?(vS.y>0.?(vS.x>0.?0.:1.):(vS.x>0.?3.:2.)):mod(floor((vS.x-${S0.toFixed(6)})*4.),4.); return abs(q-vG.w+1.)<.5?vG.x*FLAT:0.; }
-${ROOM}${PANE}void main(){ gLag=vG.z; gl=glow(); int p=vK.x; vec3 N=normalize(vN), c=vec3(.8), e=vec3(0); float f=vB.x, rough=.8, spec=.2, ao=1., m=vS.x*PERIM; vec3 W=vP-cameraPosition; float dist=length(W); W/=dist; if(dot(N,W)>0.) N=-N;
+${ROOM}${PANE}void main(){
+#ifndef ALONE
+  if(uHide.y>0.&&abs(vB.w-uHide.x)<.5&&melt()<uHide.y) discard;
+#endif
+  gLag=vG.z; gl=glow(); int p=vK.x; vec3 N=normalize(vN), c=vec3(.8), e=vec3(0); float f=vB.x, rough=.8, spec=.2, ao=1., m=vS.x*PERIM; vec3 W=vP-cameraPosition; float dist=length(W); W/=dist; if(dot(N,W)>0.) N=-N;
   if(p==0){ c=vec3(.80,.775,.735)*(.94+.10*fbm3(vec2(m*.35,(vS.z+vB.x*3.2)*.6))); c*=mix(.62,1.,smoothstep(-.28,-.22,vS.z)); e=vec3(1.,.66,.36)*uLampOn*.85*mix(smoothstep(-.17,-.20,vS.z),.35,smoothstep(.04,.2,fwidth(vS.z))); }
   else if(p==1){ float w=fract(vS.y*6.5), k=1.-smoothstep(.02,.2,fwidth(vS.y*6.5)); c=vec3(.34,.235,.15)*(.92+.16*h1(vec2(floor(vS.y*6.5),floor(m/2.4))))*mix(1.,.7+.3*smoothstep(0.,.12,w),k); ao=mix(.55,1.,smoothstep(0.,1.5,vS.y)); if(vK.y==1) e=c*vR*.9*exp(-max(vS.y,0.)*1.1); }
   else if(p==2){ float w=fract(m*4.), k=1.-smoothstep(.05,.35,fwidth(m*4.)); c=vec3(.46,.285,.155)*(.9+.2*h1(vec2(floor(m*4.),f)))*mix(1.,.72+.28*smoothstep(0.,.14,w),k); ao=.8; vec3 L=vR; e=c*L*.95*exp(-max(vS.y,0.)*.75); }
@@ -117,7 +124,7 @@ ${ROOM}${PANE}void main(){ gLag=vG.z; gl=glow(); int p=vK.x; vec3 N=normalize(vN
   else { c=vec3(.30,.29,.27)*(.9+.2*fbm3(vP.xz)); vec2 q=vS.xy-vec2(vB.w<.5?-2.5:2.4,.1); e=c*vec3(1.,.62,.32)*uLampOn*1.5*exp(-dot(q,q)*.16); }      // the lamps at the foot of the mast (antenna.js)
   if(gl>.001) e+=vec3(1.,.50,.14)*gl*mix(5.,1.5,uNight)*(p==0||p==6?1.:p==2||p==1?.10:vG.w>.5&&vG.y<.5?.22:.03);
   o=vec4(lit(vP,Surf(c,N,rough,spec,ao,0.,e)),1.); }`;
-const RAIL_F = HEAD + LIGHT + AROUND + COAT + `in vec3 vP, vN, vS, vR; flat in ivec2 vK; flat in vec4 vB; flat in vec4 vG; in vec2 vT; out vec4 o; const float PERIM=${PER.toFixed(4)};
+const RAIL_F = HEAD + LIGHT + AROUND + COAT + MELT + `in vec3 vP, vN, vS, vR; flat in ivec2 vK; flat in vec4 vB; flat in vec4 vG; in vec2 vT; out vec4 o; const float PERIM=${PER.toFixed(4)};
 void main(){ gLag=vG.z; vec3 N=normalize(vN), W=vP-cameraPosition; float dist=length(W); W/=dist; bool front=dot(N,W)<0.; if(!front) N=-N; float m=vS.x*PERIM, px=dist*uEnvC.w, fine=1.-smoothstep(.02,.10,px), i=floor(vS.x*44.), xx=fract(vS.x*44.), a=h1(vec2(i,vB.x+vB.w*31.)); vec2 t2=normalize(vec2(-N.z,N.x));
   float ga=(a-.5)*.02+fine*sin(m*2.3+vS.z*1.1+a*6.)*.002, gb=(fract(a*7.)-.5)*.014+fine*cos(m*.9+vS.z*3.)*.002;
   if(uRain>.01&&px<.02){ vec2 g=vec2(m,vS.z)*26., c=floor(g); float h=h1(c+vB.x*3.); vec2 q=fract(g)-.5-(vec2(h1(c+5.),h1(c+9.))-.5)*.4; float r=.12+.26*fract(h*9.); if(h<uRain*.5&&length(q)<r){ ga+=q.x*2.4; gb+=q.y*2.4; } }      // drops on the glass
@@ -126,7 +133,7 @@ void main(){ gLag=vG.z; vec3 N=normalize(vN), W=vP-cameraPosition; float dist=le
   float sd=dot(R,uSunDir), sh=sd>.93?sunShadow(vP,N):0.; S+=uSunCol*sh*(1.-uRain)*(1.-uNight)*(smoothstep(.9985,.9998,sd)*5.+pow(max(sd,0.),160.)*1.);
   float w=fwidth(vS.x*44.), e=min(xx,1.-xx), post=1.-smoothstep(.006,.006+w,e), foot=1.-smoothstep(.055,.055+max(px,.01),vS.z-.05), edge=(1.-smoothstep(.0,.035,e))*fine*.5;      // posts, the metal shoe, the green of the edges
   vec3 body=amb*vec3(.20,.27,.25)+vR*.05; float al=.07+edge*.35, k=max(post*.85,foot*.9); vec3 c=mix(S*F+body*al,mix(vec3(.05,.045,.04),vec3(.17,.155,.14),foot)*(amb*.7+vR*.5),k); al=mix(F+al*(1.-F),1.,k);
-  float fg=1.-exp(-dist*uFog*exp(-max(vP.y,0.)*.012)); o=vec4(mix(c,mix(uHorizon,uVoid,.35)*al,fg),clamp(al,0.,1.)); }`;
+  float fg=1.-exp(-dist*uFog*exp(-max(vP.y,0.)*.012)); o=vec4(mix(c,mix(uHorizon,uVoid,.35)*al,fg),clamp(al,0.,1.)); if(abs(vB.w-uHide.x)<.5) o*=1.-uHide.y; }`;
 
 // the paved ground of the site with lawns
 const YARD_V = HEAD + `uniform vec4 uAx; in vec3 position; out vec3 vP; out vec2 vQ; void main(){ vQ=position.xz; vP=vec3(position.x*uAx.x+position.z*uAx.z,position.y,position.x*uAx.y+position.z*uAx.w); gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }`;
@@ -156,7 +163,7 @@ export function clearSite(M, city, rand, u) {
 }
 
 export function buildTowers({ u, mat, main, refl, ground, around, shSt, shFar, lite, inst }) {
-  const v = x => ({ value: x }), ax = { uAx: v(new T.Vector4(...U, ...V)), uOnly: around.only, uCoat: v(new T.Vector4(.36, .6, .24, .40)), uPane: v(Array.from({ length: 88 }, (_, i) => { const q = outline(i / 88), n = web(q[2], q[3]); return new T.Vector2(...n); })), ...around.u }, two = { side: T.DoubleSide }, NB = lite ? 132 : 168, near = storey(lite ? 60 : 96, NB, true), far = storey(36, 0, false), rail = new Mesh(); rail.strip(lite ? 60 : 96, 5, [-.12, 1, 0, .05, 0], [-.12, 1, 0, 1.05, 0], [1, 0, 0]);
+  const v = x => ({ value: x }), ax = { uAx: v(new T.Vector4(...U, ...V)), uOnly: around.only, uHide: v(new T.Vector2(-1, 0)), uCoat: v(new T.Vector4(.36, .6, .24, .40)), uPane: v(Array.from({ length: 88 }, (_, i) => { const q = outline(i / 88), n = web(q[2], q[3]); return new T.Vector2(...n); })), ...around.u }, two = { side: T.DoubleSide }, NB = lite ? 132 : 168, near = storey(lite ? 60 : 96, NB, true), far = storey(36, 0, false), rail = new Mesh(); rail.strip(lite ? 60 : 96, 5, [-.12, 1, 0, .05, 0], [-.12, 1, 0, 1.05, 0], [1, 0, 0]);
   const S = 12, data = [], list = []; TOWERS.forEach((t, k) => { const [x, z] = web(...t.at); t.x = x; t.z = z; t.first = list.length; let y = BASE; for (let f = 0; f <= t.n; f++) { const kind = f === 0 ? 0 : f === t.n ? 2 : 1, H = kind === 0 ? 5.4 : kind === 2 ? 4.4 : 3.2; list.push({ t: k, f, y, H }); data.push(x, y, z, 0, f, H, kind, k, 0, 0, 0, 0); y += H; } t.top = y; });
   const D = new Float32Array(data), IA = [['iA', 4, 0], ['iB', 4, 4], ['iC', 4, 8]], g = inst(near, D, S, IA, true), b = g.userData.b, share = q => { const h = new T.InstancedBufferGeometry(); for (const [k, a] of Object.entries(q.attributes)) h.setAttribute(k, a); h.setIndex(q.index); for (const [n, s, o] of IA) h.setAttribute(n, new T.InterleavedBufferAttribute(b, s, o)); h.instanceCount = list.length; return h; };
   const gf = share(far), gr = share(rail.done()), mid = web(-1, 25), ball = new T.Sphere(new T.Vector3(mid[0], 45, mid[1]), 72), put = (geo, m, scenes, order = 0) => { geo.boundingSphere = ball; return [scenes].flat().map(s => { const o = new T.Mesh(geo, m); o.matrixAutoUpdate = false; o.renderOrder = order; s.add(o); return o; }); };
@@ -167,15 +174,24 @@ export function buildTowers({ u, mat, main, refl, ground, around, shSt, shFar, l
     const yg = new T.BufferGeometry(); yg.setAttribute('position', new T.Float32BufferAttribute(p, 3)); put(yg, mat.mk(YARD_V, YARD_F, { ...ax, uBeds: v(BEDS.map(q => new T.Vector4(...q))) }, two), [main, ground]); }
 
   const aerial = buildAntennas({ mat, ax, main, refl, shadow: shSt, ball: new T.Sphere(new T.Vector3(mid[0], 98, mid[1]), 48) }), roofs = () => TOWERS.forEach((t, k) => { const o = (t.first + t.n) * S; aerial.at(k, D[o], D[o + 1] + 3.1 + D[o + 3], D[o + 2], D[o + 10]); }); mirrored.push(...aerial.mirrored); roofs();
-  const was = new Float32Array(list.length); let pick = null, hover = -1, moving = false, late = false, seen = [];        // was: the lifts when the shadow map was drawn
+  const was = new Float32Array(list.length); let pick = null, hover = -1, moving = false, late = false, seen = [], block = false;        // was: the lifts when the shadow map was drawn
   const at = (t, y) => { for (let i = t.first + t.n; i >= t.first; i--) if (y >= D[i * S + 1] + D[i * S + 3] - .3) return i; return t.first; }, one = i => i < 0 ? null : { t: list[i].t, f: Math.min(list[i].f, TOWERS[list[i].t].n - 1) };
+  // how much of the chosen storey stands behind the other tower for the camera at e: 0..1; m: metres added to that tower
+  const ring = Array.from({ length: 24 }, (_, i) => outline((i + .5) / 24)), hide = ax.uHide.value, gone = t => hide.x === t && hide.y > .5;
+  const within = (t, p) => { const [a, c] = local(p.x - t.x, p.z - t.z); return Math.max(sdf(a, c) - 2.2, p.y - t.top - 1); };
+  function covered(e, m) {
+    const t = TOWERS[pick.t], o = TOWERS[1 - pick.t], y = list[t.first + pick.f].y + 1.4, shut = pick.shut || !pick.f, p = new T.Vector3(), d = new T.Vector3(); let n = 0, k = 0;
+    for (const [a, c, na, nc] of ring) { const [x, z] = web(a, c), [nx, nz] = web(na, nc); if (shut) { if (nx * (e.x - t.x - x) + nz * (e.z - t.z - z) < 0 || pick.q !== undefined && (a < 0 ? 1 : 0) + (c < 0 ? 2 : 0) !== pick.q) continue; }      // of a closed storey only what faces the camera
+      n++; d.set(t.x + x, y, t.z + z).sub(e); const l = d.length(); d.divideScalar(l); for (let s = 0, i = 0; i < 40 && s < l; i++) { const q = within(o, p.copy(d).multiplyScalar(s).add(e)) - m; if (q < .1) { k++; break; } s += q; } }
+    return n ? k / n : 0;
+  }
   around.place(TOWERS);
   return {
     towers: TOWERS, mirrored, flat: pm, coat: ax.uCoat.value, get pick() { return pick; }, get moving() { return moving; }, top: Math.max(...TOWERS.map(t => t.top)),
     // the storey at a point of the picture (world metres), or null
-    hit(p) { for (const t of TOWERS) { const [a, c] = local(p.x - t.x, p.z - t.z); if (sdf(a, c) < 3.4 && p.y > .5 && p.y < t.top + LIFT + 17) return one(at(t, p.y)); } return null; },
+    hit(p) { for (const t of TOWERS) { if (gone(TOWERS.indexOf(t))) continue; const [a, c] = local(p.x - t.x, p.z - t.z); if (sdf(a, c) < 3.4 && p.y > .5 && p.y < t.top + LIFT + 17) return one(at(t, p.y)); } return null; },
     // the same for a ray, without what stands in front: only for the mouse passing over
-    ray(o, d) { for (let l = 0, i = 0; i < 90; i++) { const x = o.x + d.x * l, y = o.y + d.y * l, z = o.z + d.z * l; let m = 1e9; for (const t of TOWERS) { const [a, c] = local(x - t.x, z - t.z), s = Math.max(sdf(a, c) - 2.2, y - t.top - LIFT, -y); if (s < .1) return y < .5 ? null : one(at(t, y)); m = Math.min(m, s); } if (y < 0 && d.y < 0 || l > 900) break; l += m; } return null; },
+    ray(o, d) { for (let l = 0, i = 0; i < 90; i++) { const x = o.x + d.x * l, y = o.y + d.y * l, z = o.z + d.z * l; let m = 1e9; for (const t of TOWERS) { if (gone(TOWERS.indexOf(t))) continue; const [a, c] = local(x - t.x, z - t.z), s = Math.max(sdf(a, c) - 2.2, y - t.top - LIFT, -y); if (s < .1) return y < .5 ? null : one(at(t, y)); m = Math.min(m, s); } if (y < 0 && d.y < 0 || l > 900) break; l += m; } return null; },
     // p: tower, storey; q: one flat of it; shut: the storey stays closed; dark: no glow
     set(p) { pick = p; }, over(p) { hover = p ? TOWERS[p.t].first + p.f : -1; },
     // the flat of the open storey at a point of the picture: its number, or -1
@@ -183,6 +199,12 @@ export function buildTowers({ u, mat, main, refl, ground, around, shSt, shFar, l
     // from the plan of a tower to the city: a point or a direction
     at(t, a, c) { const [x, z] = web(a, c); return [TOWERS[t].x + x, TOWERS[t].z + z]; }, turn: web,
     where(p) { const i = TOWERS[p.t].first + p.f; return { x: TOWERS[p.t].x, z: TOWERS[p.t].z, y: list[i].y, H: list[i].H }; },
+    // the other tower melts away while it stands between the camera and the storey; on the way (busy) nothing changes. e: the camera
+    clear(e, dt, busy) {
+      if (!pick || pick.dark || hide.x === pick.t && hide.y) block = !pick && block && within(TOWERS[hide.x], e) < 1; else if (!busy) { const far = pick.shut || !pick.f; block = block ? covered(e, 2) > (far ? .1 : 0) : covered(e, .4) > (far ? .3 : .07); }
+      if (block && !hide.y) hide.x = 1 - pick.t; const w = block ? 1 : 0; if (hide.y !== w) hide.y = Math.min(Math.max(hide.y + (w ? dt : -dt) / .35, 0), 1);
+    },
+    get hidden() { return hide.y ? [hide.x, hide.y] : null; },
     step(dt) {
       const k = 1 - Math.exp(-dt * 6.5), shut = pick?.shut, sel = pick ? TOWERS[pick.t].first + pick.f : -1; let ch = false; moving = false;
       list.forEach((l, i) => { const o = i * S, want = pick?.f && !shut && l.t === pick.t && l.f > pick.f ? LIFT : 0, d = want - D[o + 3]; if (d) { D[o + 3] = Math.abs(d) < .004 ? want : D[o + 3] + d * k; ch = moving = true; }

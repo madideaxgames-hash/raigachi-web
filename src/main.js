@@ -1,19 +1,19 @@
 // Raigachi in the browser: a small city engine over three.js (WebGL 2). Data: tools/web_pack.py.
 import * as T from '../vendor/three.module.js';
 import { OrbitControls } from '../vendor/OrbitControls.js';
-import { loadCity } from './data.js?v=8d53d33f';
-import { makeMaterials } from './materials.js?v=8d53d33f';
-import { Pipeline } from './pipeline.js?v=8d53d33f';
-import { Traffic } from './traffic.js?v=8d53d33f';
-import { setTime } from './light.js?v=8d53d33f';
-import { People } from './people.js?v=8d53d33f';
-import { bakeSky } from './skylight.js?v=8d53d33f';
-import { isLite, bakeNoise, parts, breath } from './lite.js?v=8d53d33f';
-import { loadRing, buildRing, ORBIT } from './ring.js?v=8d53d33f';
-import { clearSite, buildTowers, AREA } from './towers.js?v=8d53d33f';
-import { Around } from './around.js?v=8d53d33f';
-import { SHRUBS, shrubGeo } from './shrub.js?v=8d53d33f';
-import { makeCard } from './card.js?v=8d53d33f';
+import { loadCity } from './data.js?v=117049e5';
+import { makeMaterials } from './materials.js?v=117049e5';
+import { Pipeline } from './pipeline.js?v=117049e5';
+import { Traffic } from './traffic.js?v=117049e5';
+import { setTime } from './light.js?v=117049e5';
+import { People } from './people.js?v=117049e5';
+import { bakeSky } from './skylight.js?v=117049e5';
+import { isLite, bakeNoise, parts, breath } from './lite.js?v=117049e5';
+import { loadRing, buildRing, ORBIT } from './ring.js?v=117049e5';
+import { clearSite, buildTowers, AREA } from './towers.js?v=117049e5';
+import { Around } from './around.js?v=117049e5';
+import { SHRUBS, shrubGeo } from './shrub.js?v=117049e5';
+import { makeCard } from './card.js?v=117049e5';
 
 const $ = id => document.getElementById(id), Q = new URLSearchParams(location.search), v = x => ({ value: x }), V3 = (...a) => new T.Vector3(...a);
 const canvas = $('c'), renderer = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false, depth: false });
@@ -270,7 +270,7 @@ let rose = false; function glassStep() { const s = u.uSunDir.value, done = rose 
 function frame(dt) {
   u.uTime.value += dt; if (play) applyTime(time + dt * .55); if (glide) { glide.k = Math.min(glide.k + dt / 2.6, 1); const k = glide.k, s = k * k * (3 - 2 * k); applyTime(glide.a + glide.d * s); if (k >= 1) glide = null; }
   flyStep(dt); tagStep(dt); const t = ctl.target; t.x = Math.min(Math.max(t.x, -200), 200); t.z = Math.min(Math.max(t.z, -160), 160); t.y = Math.min(Math.max(t.y, 0), towers ? 90 : 40); if (ring) ctl.maxDistance = ORBIT - Math.hypot(t.x, t.z); if (!home?.drive(dt)) ctl.update(dt); home?.lens(dt); if (cam.position.y < 1.2) cam.position.y = 1.2; cam.updateMatrixWorld();
-  renderer.info.reset(); moveAll(dt); rainStep(dt); houseLod(cam); treeLod(cam); shrubLod(cam); grassPlace(cam); towers?.step(dt); const fresh = shadows(towers && (towers.moving || shMoved) && (!lite || tick % 3 === 0) && (shMoved = towers.moving, true)); towers?.shaded(fresh); if (towers?.moving) shMoved = true; tick++; if (!lite || tick & 1) pipe.drawShadow(shDy, pipe.shadowDyn);      // tablets: moving shadows and the mirror take turns
+  renderer.info.reset(); moveAll(dt); rainStep(dt); houseLod(cam); treeLod(cam); shrubLod(cam); grassPlace(cam); towers?.step(dt); towers?.clear(cam.position, dt, !!fly); const fresh = shadows(towers && (towers.moving || shMoved) && (!lite || tick % 3 === 0) && (shMoved = towers.moving, true)); towers?.shaded(fresh); if (towers?.moving) shMoved = true; tick++; if (!lite || tick & 1) pipe.drawShadow(shDy, pipe.shadowDyn);      // tablets: moving shadows and the mirror take turns
   if (around) glassStep();
   const wet = u.uWet.value > .004, pond = pipe.reflect && (wet || fr.intersectsSphere(pondBox)); u.uReflOn.value = pond ? 1 : 0; if (pond && !(lite && mirrored === wet && (tick & 1 || ring && wet && cam.position.y > 80 && tick & 2))) { mirrored = wet; pipe.drawReflection(refl, cam, wet ? 0 : -.55, lite && (c => mirrorOnly(c, wet))); }     // on a wet day the mirror is the ground
   pipe.render(main, cam, look);

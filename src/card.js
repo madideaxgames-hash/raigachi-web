@@ -1,6 +1,6 @@
 // One flat: its card with the plan, its light on the tower and the view from its balcony. The numbers come from flats.js, what is sold from the table (crm.html).
 import * as T from '../vendor/three.module.js';
-import { DOORS, FLOORS, SIDE, SIGN, STATUS, balcony, describe, from, idOf, loadPlan, loadTable, number, outline, parse, planPicture, stand } from './flats.js?v=8d53d33f';
+import { DOORS, FLOORS, SIDE, SIGN, STATUS, balcony, describe, from, idOf, loadPlan, loadTable, number, outline, parse, planPicture, stand } from './flats.js?v=117049e5';
 
 const NS = 'http://www.w3.org/2000/svg', svg = (tag, at = {}, ...kids) => { const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, at[k]); e.append(...kids); return e; };
 const line = p => p.map(q => q.map(v => v.toFixed(2)).join(' ')).join(' L'), mix = (a, b, k) => a + (b - a) * k, near = a => Math.atan2(Math.sin(a), Math.cos(a)), soft = k => k * k * (3 - 2 * k), clamp = (x, a, b) => Math.min(Math.max(x, a), b);
