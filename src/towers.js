@@ -3,12 +3,12 @@
 // each with its own shift of the wave, so the battens climb the tower as ribbons. A storey can be picked: it glows, the ones above it
 // rise and the plan inside is seen. The plan and the flats are only an example, not the client's data.
 import * as T from '../vendor/three.module.js';
-import { HEAD, LIGHT, NOISE, WATER } from './glsl.js?v=1fbf8ffc';
-import { AROUND } from './around.js?v=1fbf8ffc';
-import { openFlat } from './flat.js?v=1fbf8ffc';
-import { BEDS, PALMS, TREES, LAMPS, UPLIGHTS, CARS, WALKS, Y, planting, buildYard } from './yard.js?v=1fbf8ffc';
-import { buildAntennas } from './antenna.js?v=1fbf8ffc';
-import { R, AX, AZ, PER, S0, TURN, outline } from './flats.js?v=1fbf8ffc';
+import { HEAD, LIGHT, NOISE, WATER } from './glsl.js?v=e77e175a';
+import { AROUND } from './around.js?v=e77e175a';
+import { openFlat } from './flat.js?v=e77e175a';
+import { BEDS, PALMS, TREES, LAMPS, UPLIGHTS, CARS, WALKS, Y, planting, buildYard } from './yard.js?v=e77e175a';
+import { buildAntennas } from './antenna.js?v=e77e175a';
+import { R, AX, AZ, PER, S0, TURN, outline } from './flats.js?v=e77e175a';
 
 const LIFT = 16, BASE = .42;
 export const AREA = Math.round((2 * (AX + R)) * (2 * (AZ + R)) - (4 - Math.PI) * R * R);

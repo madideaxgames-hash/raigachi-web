@@ -64,7 +64,7 @@
 <div id="tip" role="tooltip" hidden></div>
 <script>if (/SamsungBrowser/.test(navigator.userAgent)) document.documentElement.classList.add('dark');   // its dark theme repaints light pages and tells nobody</script>
 <script type="module">
-import { ALL, DOORS, FLOORS, SIDE, STATUS, idOf, loadTable, number } from './src/flats.js?v=1fbf8ffc';
+import { ALL, DOORS, FLOORS, SIDE, STATUS, idOf, loadTable, number } from './src/flats.js?v=e77e175a';
 const $ = id => document.getElementById(id), el = (tag, set = {}, ...kids) => { const e = Object.assign(document.createElement(tag), set); e.append(...kids); return e; };
 // a spot of a colour from the style: Samsung's browser repaints the backgrounds of a page at night, but not a canvas
 const ink = (name, c = '') => { const e = el('canvas', { width: 1, height: 1, className: c }), g = e.getContext('2d'); g.fillStyle = getComputedStyle(document.documentElement).getPropertyValue(name).trim(); g.fillRect(0, 0, 1, 1); return e; };

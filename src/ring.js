@@ -2,12 +2,12 @@
 // trees are flat pictures taken of the real models at the start, the ground is one picture, the light of the street lamps another one.
 // Data: tools/web_ring.py. Beyond the edge the city goes on in pictures: far.js.
 import * as T from '../vendor/three.module.js';
-import { unpack } from './data.js?v=1fbf8ffc';
-import { HEAD, LIGHT, WINDOW } from './glsl.js?v=1fbf8ffc';
-import { GROUND_C, TREE_V, TREE_F } from './materials.js?v=1fbf8ffc';
-import { buildFar } from './far.js?v=1fbf8ffc';
-import { breath } from './lite.js?v=1fbf8ffc';
-import { firGeo, FIR } from './fir.js?v=1fbf8ffc';
+import { unpack } from './data.js?v=e77e175a';
+import { HEAD, LIGHT, WINDOW } from './glsl.js?v=e77e175a';
+import { GROUND_C, TREE_V, TREE_F } from './materials.js?v=e77e175a';
+import { buildFar } from './far.js?v=e77e175a';
+import { breath } from './lite.js?v=e77e175a';
+import { firGeo, FIR } from './fir.js?v=e77e175a';
 
 // what stands in the places of the palms: in autumn a tree of the library (scale across, up), in winter a fir (scale across, up); for a palm of size 1
 export const SWAPS = { SM_Cocos_nucifera_01: ['SM_Samanea_saman_01', .66, 1.24, 1.10, 1.14], SM_Cocos_nucifera_02: ['SM_Samanea_saman_01', .60, 1.08, 1.02, 1.02], MT_PM_V97_Roystonea_regia_01_01: ['SM_Samanea_saman_01', .52, 1.20, .92, 1.06] };

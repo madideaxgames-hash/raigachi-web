@@ -1,24 +1,24 @@
 // Raigachi in the browser: a small city engine over three.js (WebGL 2). Data: tools/web_pack.py.
 import * as T from '../vendor/three.module.js';
 import { OrbitControls } from '../vendor/OrbitControls.js';
-import { loadCity } from './data.js?v=1fbf8ffc';
-import { makeMaterials } from './materials.js?v=1fbf8ffc';
-import { Pipeline } from './pipeline.js?v=1fbf8ffc';
-import { Traffic } from './traffic.js?v=1fbf8ffc';
-import { setTime } from './light.js?v=1fbf8ffc';
-import { People } from './people.js?v=1fbf8ffc';
-import { bakeSky } from './skylight.js?v=1fbf8ffc';
-import { isLite, bakeNoise, parts, breath } from './lite.js?v=1fbf8ffc';
-import { PAINTS, coat, loadRing, buildRing, ORBIT, SWAPS } from './ring.js?v=1fbf8ffc';
-import { dressRoofs, pieceRoofs } from './roofs.js?v=1fbf8ffc';
-import { clearSite, buildTowers, AREA } from './towers.js?v=1fbf8ffc';
-import { Around } from './around.js?v=1fbf8ffc';
-import { SHRUBS, shrubGeo } from './shrub.js?v=1fbf8ffc';
-import { makeCard } from './card.js?v=1fbf8ffc';
-import { countStats } from './stats.js?v=1fbf8ffc';
-import { PALMS } from './palm.js?v=1fbf8ffc';
-import { firGeo, FIR } from './fir.js?v=1fbf8ffc';
-import { Season, NAMES, makeAir } from './season.js?v=1fbf8ffc';
+import { loadCity } from './data.js?v=e77e175a';
+import { makeMaterials } from './materials.js?v=e77e175a';
+import { Pipeline } from './pipeline.js?v=e77e175a';
+import { Traffic } from './traffic.js?v=e77e175a';
+import { setTime } from './light.js?v=e77e175a';
+import { People } from './people.js?v=e77e175a';
+import { bakeSky } from './skylight.js?v=e77e175a';
+import { isLite, bakeNoise, parts, breath } from './lite.js?v=e77e175a';
+import { PAINTS, coat, loadRing, buildRing, ORBIT, SWAPS } from './ring.js?v=e77e175a';
+import { dressRoofs, pieceRoofs } from './roofs.js?v=e77e175a';
+import { clearSite, buildTowers, AREA } from './towers.js?v=e77e175a';
+import { Around } from './around.js?v=e77e175a';
+import { SHRUBS, shrubGeo } from './shrub.js?v=e77e175a';
+import { makeCard } from './card.js?v=e77e175a';
+import { countStats } from './stats.js?v=e77e175a';
+import { PALMS } from './palm.js?v=e77e175a';
+import { firGeo, FIR } from './fir.js?v=e77e175a';
+import { Season, NAMES, makeAir } from './season.js?v=e77e175a';
 
 const $ = id => document.getElementById(id), Q = new URLSearchParams(location.search), v = x => ({ value: x }), V3 = (...a) => new T.Vector3(...a);
 const canvas = $('c'), renderer = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false, depth: false });
@@ -267,7 +267,7 @@ if (towers) {
 function tagStep(dt) {
   if (!towers) return; if (mouse && !home.outside) { towers.over(null); canvas.style.cursor = ''; mouse = null; } if (mouse) { ray.setFromCamera(m2.set(mouse[0] * 2 - 1, mouse[1] * 2 - 1), cam); const p = towers.ray(ray.ray.origin, ray.ray.direction); towers.over(p); canvas.style.cursor = p ? 'pointer' : ''; mouse = null; }
   const w = tagOn ? 1 : 0, g = pipe.pOut.u.uGa.value; if (tagK !== w) { tagK = Math.min(Math.max(tagK + (w ? dt : -dt) / .28, 0), 1); tag.style.opacity = g.y = tagK * tagK * (3 - 2 * tagK); }
-  g.z = home.k; if (g.x !== home.bar) $('bar').style.opacity = g.x = home.bar; home.place();
+  if (g.z !== home.k) { g.z = home.k; $('bar').style.setProperty('--k', g.z.toFixed(4)); glass(); } if (g.x !== home.bar) $('bar').style.opacity = g.x = home.bar; home.place();
 }
 
 // the sun's shadow map covers the tile, or the part of it near the camera when it is close

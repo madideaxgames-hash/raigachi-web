@@ -19,6 +19,8 @@
   #tag[hidden] { display: none; } #tag div { flex: 1; min-width: 0; } #tag b { display: block; font-size: 19px; font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums; } #tag span { display: block; font-size: 13px; white-space: nowrap; opacity: .8; }
   #tag.hint { justify-content: center; padding: 0 20px; text-align: center; pointer-events: none; } #tag.hint button { display: none; } #tag.hint b { font-size: 16px; }
   button:disabled { opacity: .35; cursor: default; }
+  /* on a lying screen the panel moves out of the way of the card at the right, as far as it has to; --k: how much of the card is there (main.js) */
+  @media (orientation: landscape) { #bar { --safe: env(safe-area-inset-left, 0px); --aside: min(192px - var(--safe) / 2, max(0px, 622px - 50vw)); --less: max(0px, min(444px, 100vw - 32px) - (100vw - 408px - var(--safe))); left: calc(50% - var(--k, 0) * var(--aside)); width: calc(min(444px, 100vw - 32px) - var(--k, 0) * var(--less)); } }
   /* the card of a flat: at the right, on an upright screen from below */
   #card { position: fixed; right: 20px; top: 20px; width: 364px; max-height: calc(100% - 40px); display: flex; flex-direction: column; opacity: 0; --free: #55d98d; --held: #ffc65c; --gone: #a9adb5; }
   #card header { display: flex; align-items: center; padding: 12px 8px 8px 20px; } #card header div { flex: 1; min-width: 0; } #cName { display: block; font-size: 20px; font-weight: 600; line-height: 1.25; } #cWhere { font-size: 13px; color: rgba(255,255,255,.78); } #card header button { min-width: 40px; }
@@ -52,6 +54,7 @@
   #tag svg, #card button svg, #rain svg, #season svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; } #rain[aria-pressed=true] svg { fill: currentColor; }
   #clock { font-variant-numeric: tabular-nums; font-size: 17px; font-weight: 600; padding: 0 10px; text-shadow: 0 1px 3px rgba(0,0,0,.4); }
   #time { flex: 1; min-width: 60px; appearance: none; height: 44px; background: none; cursor: pointer; margin: 0 6px; }
+  @media (orientation: landscape) and (max-width: 740px) { .card #time { min-width: 36px; } }
   #time::-webkit-slider-runnable-track { height: 4px; } #time::-moz-range-track { height: 4px; background: none; }      /* the line is in the glass */
   #time::-webkit-slider-thumb { appearance: none; width: 20px; height: 20px; margin-top: -8px; border-radius: 50%; background: var(--ink); box-shadow: 0 1px 5px rgba(0,0,0,.35); }
   #time::-moz-range-thumb { width: 20px; height: 20px; border: 0; border-radius: 50%; background: var(--ink); box-shadow: 0 1px 5px rgba(0,0,0,.35); }
@@ -97,6 +100,6 @@
   <button id="rain" aria-pressed="false" aria-label="Rain" title="Rain"><svg viewBox="0 0 18 18"><path id="rico" d="M9 1.5c3 3.9 5 6.600 5 9.300a5 5 0 0 1-10 0C4 8.100 6 5.400 9 1.500z"/></svg></button>
 </div>
 <div id="load"><div><!--logo--><div id="logo" role="img" aria-label="Aphelion"><b class="cut ink back"></b><b class="dot"></b><b class="cut body"></b><b class="cut ink front"></b><b class="dot near"></b></div><!--/logo--><div class="line"><i id="pro"></i></div></div></div>
-<script type="module" src="./src/main.js?v=1fbf8ffc"></script>
+<script type="module" src="./src/main.js?v=e77e175a"></script>
 </body>
 </html>
