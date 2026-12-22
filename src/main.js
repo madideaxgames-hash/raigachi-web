@@ -1,19 +1,19 @@
 // Raigachi in the browser: a small city engine over three.js (WebGL 2). Data: tools/web_pack.py.
 import * as T from '../vendor/three.module.js';
 import { OrbitControls } from '../vendor/OrbitControls.js';
-import { loadCity } from './data.js?v=dbd686ba';
-import { makeMaterials } from './materials.js?v=dbd686ba';
-import { Pipeline } from './pipeline.js?v=dbd686ba';
-import { Traffic } from './traffic.js?v=dbd686ba';
-import { setTime } from './light.js?v=dbd686ba';
-import { People } from './people.js?v=dbd686ba';
-import { bakeSky } from './skylight.js?v=dbd686ba';
-import { isLite, bakeNoise, parts, breath } from './lite.js?v=dbd686ba';
-import { loadRing, buildRing, ORBIT } from './ring.js?v=dbd686ba';
-import { clearSite, buildTowers, AREA } from './towers.js?v=dbd686ba';
-import { Around } from './around.js?v=dbd686ba';
-import { SHRUBS, shrubGeo } from './shrub.js?v=dbd686ba';
-import { makeCard } from './card.js?v=dbd686ba';
+import { loadCity } from './data.js?v=8d53d33f';
+import { makeMaterials } from './materials.js?v=8d53d33f';
+import { Pipeline } from './pipeline.js?v=8d53d33f';
+import { Traffic } from './traffic.js?v=8d53d33f';
+import { setTime } from './light.js?v=8d53d33f';
+import { People } from './people.js?v=8d53d33f';
+import { bakeSky } from './skylight.js?v=8d53d33f';
+import { isLite, bakeNoise, parts, breath } from './lite.js?v=8d53d33f';
+import { loadRing, buildRing, ORBIT } from './ring.js?v=8d53d33f';
+import { clearSite, buildTowers, AREA } from './towers.js?v=8d53d33f';
+import { Around } from './around.js?v=8d53d33f';
+import { SHRUBS, shrubGeo } from './shrub.js?v=8d53d33f';
+import { makeCard } from './card.js?v=8d53d33f';
 
 const $ = id => document.getElementById(id), Q = new URLSearchParams(location.search), v = x => ({ value: x }), V3 = (...a) => new T.Vector3(...a);
 const canvas = $('c'), renderer = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false, depth: false });
@@ -186,7 +186,8 @@ function rainStep(dt) {
 const skyM = mat.sky({}); add(new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)), skyM, [main, refl], 10);
 pipe.onCamera = c => { u.uInvVP.value.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse).invert(); skyM.uniformsNeedUpdate = true; };
 const cam = new T.PerspectiveCamera(32, 1, .8, 8000); cam.position.set(-150, 175, 330); const ctl = new OrbitControls(cam, canvas);
-Object.assign(ctl, { enableDamping: true, dampingFactor: .07, minDistance: 9, maxDistance: 900, maxPolarAngle: 1.53, zoomToCursor: true, rotateSpeed: .55, autoRotate: true, autoRotateSpeed: .35 }); ctl.target.set(-20, 6, 8); if (towers) { const k = innerWidth < innerHeight ? 1.12 : 1.1, y = innerWidth < innerHeight ? 42 : 46; ctl.target.set(-2, y, 24); cam.position.set(-2 - 150 * k, y + 24 * k, 24 + 148 * k); }      // the tips of the masts are in the picture
+Object.assign(ctl, { enableDamping: true, dampingFactor: .07, minDistance: 9, maxDistance: 900, maxPolarAngle: 1.53, zoomToCursor: true, rotateSpeed: .55, autoRotate: true, autoRotateSpeed: .35 }); ctl.target.set(-20, 6, 8); const whole = () => { const tall = innerWidth < innerHeight; return [V3(-2, tall ? 42 : 46, 24), tall ? 237 : 233, .1134]; };      // both towers with the tips of the masts: the target, the distance, the angle
+if (towers) { const [p, r, e] = whole(), h = 2.3629; ctl.target.copy(p); cam.position.set(Math.cos(h) * Math.cos(e), Math.sin(e), Math.sin(h) * Math.cos(e)).multiplyScalar(r).add(p); }
 const stopSpin = () => { ctl.autoRotate = false; }; canvas.addEventListener('pointerdown', stopSpin); canvas.addEventListener('wheel', stopSpin, { passive: true });
 if (matchMedia('(prefers-reduced-motion: reduce)').matches) stopSpin();
 const lastSun = V3(); let time = +(Q.get('t') ?? 16.4), play = false, sunKey = V3(), region = null; const clock = $('clock'), slider = $('time');
@@ -204,11 +205,15 @@ function choose(p, move = true) {
   const o = towers.towers[1 - p.t], d = V3().subVectors(cam.position, ctl.target), l = d.length(), fit = p.f ? cam.aspect < 1 ? 47 : 37 : cam.aspect < 1 ? 84 : 60; let h = Math.atan2(d.z, d.x); const q = Math.atan2(o.z - w.z, o.x - w.x), s = Math.atan2(Math.sin(h - q), Math.cos(h - q)); if (Math.abs(s) < .85) h = q + (s < 0 ? -.85 : .85);
   flyTo(V3(w.x, w.y + (p.f ? -1.5 : 3), w.z), p.f ? Math.min(Math.max(l, 24), fit) : Math.min(Math.max(l, 50), fit), p.f ? Math.min(Math.max(Math.asin(d.y / l), .58), .70) : Math.min(Math.max(Math.asin(d.y / l), .30), .56), h);
 }
-function flyTo(to, r, e, h) {
-  const a = cam.position, b = ctl.target, d = V3().subVectors(a, b); h ??= Math.atan2(d.z, d.x);
-  fly = { a: a.clone(), b: b.clone(), h0: Math.atan2(d.z, d.x), e0: Math.asin(d.y / d.length()), r0: d.length(), h, e, r, to, k: 0 }; fly.h = fly.h0 + Math.atan2(Math.sin(h - fly.h0), Math.cos(h - fly.h0));
+function away() {        // the storey is closed and the whole of the towers is seen, from the side we are on; the tower we leave is not behind the other one
+  const p = towers.pick; if (!p) return; const w = towers.towers[p.t], o = towers.towers[1 - p.t], d = V3().subVectors(cam.position, ctl.target), q = Math.atan2(o.z - w.z, o.x - w.x); let h = Math.atan2(d.z, d.x); const s = Math.atan2(Math.sin(h - q), Math.cos(h - q)); if (Math.abs(s) < .85) h = q + (s < 0 ? -.85 : .85);
+  choose(null, false); stopSpin(); flyTo(...whole(), h, 2.2);
 }
-function flyStep(dt) { if (!fly) return; const f = fly; f.k = Math.min(f.k + dt / 1.5, 1); const k = 1 - (1 - f.k) ** 3, g = (a, b) => a + (b - a) * k, h = g(f.h0, f.h), e = g(f.e0, f.e), r = g(f.r0, f.r); ctl.target.lerpVectors(f.b, f.to, k); cam.position.set(Math.cos(h) * Math.cos(e) * r, Math.sin(e) * r, Math.sin(h) * Math.cos(e) * r).add(ctl.target); if (f.k >= 1) fly = null; }
+function flyTo(to, r, e, h, time = 1.5) {        // a long way (away): first round the other tower, then back
+  const a = cam.position, b = ctl.target, d = V3().subVectors(a, b); h ??= Math.atan2(d.z, d.x);
+  fly = { a: a.clone(), b: b.clone(), h0: Math.atan2(d.z, d.x), e0: Math.asin(d.y / d.length()), r0: d.length(), h, e, r, to, time, k: 0 }; fly.h = fly.h0 + Math.atan2(Math.sin(h - fly.h0), Math.cos(h - fly.h0));
+}
+function flyStep(dt) { if (!fly) return; const f = fly; f.k = Math.min(f.k + dt / f.time, 1); const far = f.time > 2, k = far ? f.k * f.k * (3 - 2 * f.k) : 1 - (1 - f.k) ** 3, g = (a, b) => a + (b - a) * k, h = far ? f.h0 + (f.h - f.h0) * (1 - (1 - Math.min(f.k * 2, 1)) ** 3) : g(f.h0, f.h), e = g(f.e0, f.e), r = g(f.r0, f.r); ctl.target.lerpVectors(f.b, f.to, k); cam.position.set(Math.cos(h) * Math.cos(e) * r, Math.sin(e) * r, Math.sin(h) * Math.cos(e) * r).add(ctl.target); if (f.k >= 1) fly = null; }
 const home = towers && makeCard({ canvas, cam, ctl, towers, flyTo, stopFly: () => { fly = null; }, stopSpin, storey: p => choose(p), hint: on => { tagOn = on; tag.inert = !on; if (on) tag.classList.remove('hint'); }, glass: () => glass() });
 if (towers) {
   const at = e => [e.clientX / innerWidth, 1 - e.clientY / innerHeight], bump = n => { const p = towers.pick; if (p) choose({ t: p.t, f: Math.min(Math.max(p.f + n, 0), towers.towers[p.t].n - 1) }); };
@@ -217,8 +222,8 @@ if (towers) {
   canvas.addEventListener('pointerup', end); canvas.addEventListener('pointercancel', end); canvas.addEventListener('touchend', e => { if (e.cancelable) e.preventDefault(); }, { passive: false });        // else the browser sends a click after the touch, and it hits what has just appeared under the finger
   canvas.addEventListener('wheel', () => { fly = null; }, { passive: true });
   canvas.addEventListener('pointermove', e => { mouse = e.pointerType === 'mouse' && !e.buttons ? at(e) : null; }); canvas.addEventListener('pointerleave', () => { mouse = null; towers.over(null); });
-  $('up').onclick = () => home.on ? home.bump(1) : bump(1); $('dn').onclick = () => home.on ? home.bump(-1) : bump(-1); $('shut').onclick = () => home.on ? home.leave() : choose(null);
-  addEventListener('keydown', e => { if (!towers.pick || e.target === slider) return; const b = home.on ? home.bump : bump; if (e.key === 'ArrowUp') b(1); else if (e.key === 'ArrowDown') b(-1); else if (e.key === 'Escape') { const { t, f } = towers.pick; if (!home.on) choose(null); else if (home.mode === 'view') home.leave(); else choose({ t, f }); } });
+  $('up').onclick = () => home.on ? home.bump(1) : bump(1); $('dn').onclick = () => home.on ? home.bump(-1) : bump(-1); $('shut').onclick = () => home.on ? home.leave() : away();
+  addEventListener('keydown', e => { if (!towers.pick || e.target === slider) return; const b = home.on ? home.bump : bump; if (e.key === 'ArrowUp') b(1); else if (e.key === 'ArrowDown') b(-1); else if (e.key === 'Escape') { const { t, f } = towers.pick; if (!home.on) away(); else if (home.mode === 'view') home.leave(); else choose({ t, f }); } });
   const first = home.parse(Q.get('flat')); if (first) setTimeout(() => home.open(first), 500); else if (!Q.has('cam')) { tagOn = true; setTimeout(() => { if (!towers.pick) tagOn = false; }, 9000); } else tag.classList.remove('hint'); tag.hidden = false; tag.inert = true;
 }
 function tagStep(dt) {
