@@ -61,7 +61,8 @@ uniform sampler3D uSkyA, uSkyB; uniform vec3 uAmb;   // uAmb: sky, light from th
 // how much sky a point with this normal sees; b: colour of what covers the rest (baked in skylight.js)
 float skyVis(vec3 P, vec3 N, out vec3 b){ vec3 q=P+N*1.15; float k=pow(clamp((q.y-.35)/59.65,0.,1.),1./1.7); vec3 t=vec3(clamp(tileUV(q),0.,1.),(k*13.+.5)/14.);
   vec4 B=texture(uSkyB,t), A=texture(uSkyA,t); float w=smoothstep(.0,.12,B.a); if(uRing>0.){ vec2 e=abs(tileUV(q)-.5); w*=1.-smoothstep(.497,.503,max(e.x,e.y)); } A=mix(vec4(.35,0.,.35,0.),A/max(B.a,.03),w); b=mix(vec3(.18,.16,.13),B.rgb/max(B.a,.03),w); return clamp(A.x+dot(A.yzw,N),0.,1.); }
-float sunShadow(vec3 P, vec3 N){
+float gLag=0.;      // a moving storey looks its shadow up where it stood when the map was drawn: the map may be a few frames old
+float sunShadow(vec3 P, vec3 N){ P.y+=gLag;
   float nl=clamp(dot(N,uSunDir),0.,1.);
   vec3 q=(uShadowMat*vec4(P+N*(.10+.22*(1.-nl)),1.)).xyz; q.z-=.00022;
   if(any(lessThan(q.xy,vec2(0)))||any(greaterThan(q.xy,vec2(1)))) return farShadow(P,N);
