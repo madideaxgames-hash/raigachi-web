@@ -1,24 +1,24 @@
 // Raigachi in the browser: a small city engine over three.js (WebGL 2). Data: tools/web_pack.py.
 import * as T from '../vendor/three.module.js';
 import { OrbitControls } from '../vendor/OrbitControls.js';
-import { loadCity } from './data.js?v=17f33670';
-import { makeMaterials } from './materials.js?v=17f33670';
-import { Pipeline } from './pipeline.js?v=17f33670';
-import { Traffic } from './traffic.js?v=17f33670';
-import { setTime } from './light.js?v=17f33670';
-import { People } from './people.js?v=17f33670';
-import { bakeSky } from './skylight.js?v=17f33670';
-import { isLite, bakeNoise, parts, breath } from './lite.js?v=17f33670';
-import { PAINTS, coat, loadRing, buildRing, ORBIT, SWAPS } from './ring.js?v=17f33670';
-import { dressRoofs, pieceRoofs } from './roofs.js?v=17f33670';
-import { clearSite, buildTowers, AREA } from './towers.js?v=17f33670';
-import { Around } from './around.js?v=17f33670';
-import { SHRUBS, shrubGeo } from './shrub.js?v=17f33670';
-import { makeCard } from './card.js?v=17f33670';
-import { countStats } from './stats.js?v=17f33670';
-import { PALMS } from './palm.js?v=17f33670';
-import { firGeo, FIR } from './fir.js?v=17f33670';
-import { Season, NAMES, makeAir } from './season.js?v=17f33670';
+import { loadCity } from './data.js?v=bb3f8e20';
+import { makeMaterials } from './materials.js?v=bb3f8e20';
+import { Pipeline } from './pipeline.js?v=bb3f8e20';
+import { Traffic } from './traffic.js?v=bb3f8e20';
+import { setTime } from './light.js?v=bb3f8e20';
+import { People } from './people.js?v=bb3f8e20';
+import { bakeSky } from './skylight.js?v=bb3f8e20';
+import { isLite, bakeNoise, parts, breath } from './lite.js?v=bb3f8e20';
+import { PAINTS, coat, loadRing, buildRing, ORBIT, SWAPS } from './ring.js?v=bb3f8e20';
+import { dressRoofs, pieceRoofs } from './roofs.js?v=bb3f8e20';
+import { clearSite, buildTowers, AREA } from './towers.js?v=bb3f8e20';
+import { Around } from './around.js?v=bb3f8e20';
+import { SHRUBS, shrubGeo } from './shrub.js?v=bb3f8e20';
+import { makeCard } from './card.js?v=bb3f8e20';
+import { countStats } from './stats.js?v=bb3f8e20';
+import { PALMS } from './palm.js?v=bb3f8e20';
+import { firGeo, FIR } from './fir.js?v=bb3f8e20';
+import { Season, NAMES, makeAir } from './season.js?v=bb3f8e20';
 
 const $ = id => document.getElementById(id), Q = new URLSearchParams(location.search), v = x => ({ value: x }), V3 = (...a) => new T.Vector3(...a);
 const canvas = $('c'), renderer = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false, depth: false });
@@ -97,7 +97,7 @@ if (!ring) { const D = 7.2, c = [[0, 0], [W, 0], [W, H], [0, H]].map(([a, b]) =>
 add(city.geo('water', { position: 'p' }), mat.water({}), [main, under]);
 
 // trees --------------------------------------------------------------------------------------------------------------
-const treeU = { uTex: v(city.tex.trees), uGrow: v(1) }, treeM = mat.tree(treeU), treeD = mat.depth.tree(treeU), growU = [1, 0, 0].map(x => v(x)), growM = growU.map(uGrow => [mat.tree({ ...treeU, uGrow }), mat.depth.tree({ ...treeU, uGrow })]), TA = [['iA', 4, 0], ['iB', 4, 4]], GM = { position: 'p', aN: 'n', uv: 'u', aA: 'a' };
+const treeU = { uTex: v(city.tex.trees), uGrow: v(1) }, treeM = mat.tree(treeU), treeD = mat.depth.tree(treeU), growU = [1, 0, 0].map(x => v(x)), growM = growU.map((uGrow, i) => { const q = { ...treeU, uGrow, ...i === 2 && { uWind: v(.22) } }; return [mat.tree(q), mat.depth.tree(q)]; }), TA = [['iA', 4, 0], ['iB', 4, 4]], GM = { position: 'p', aN: 'n', uv: 'u', aA: 'a' };
 // low growth where the satellite picture is green and nothing else stands; the pond is green on it too, so its water and banks are left out by their shape
 const pond = ['water', 'bank'].flatMap(k => { const g = city.geo(k, { position: 'p' }), P = g.attributes.position, I = g.index?.array ?? Array.from({ length: P.count }, (_, i) => i), o = []; for (let i = 0; i < I.length; i += 3) o.push([0, 1, 2].flatMap(j => [P.getX(I[i + j]), P.getZ(I[i + j])])); return o; });
 const wet = (x, z) => pond.some(([a, b, c, d, e, f]) => { const p = (c - a) * (z - b) - (d - b) * (x - a), q = (e - c) * (z - d) - (f - d) * (x - c), r = (a - e) * (z - f) - (b - f) * (x - e); return p >= 0 && q >= 0 && r >= 0 || p <= 0 && q <= 0 && r <= 0; }), nearPond = (x, z, m) => wet(x, z) || [0, 1, 2, 3, 4, 5, 6, 7].some(i => wet(x + Math.cos(i * .785) * m, z + Math.sin(i * .785) * m));

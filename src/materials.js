@@ -1,6 +1,6 @@
 // The city's materials. The facade, road and roof code follows unreal/scripts/facade_kit.py and road_materials.py.
 import * as T from '../vendor/three.module.js';
-import { HEAD, LIGHT, WINDOW, WATER } from './glsl.js?v=17f33670';
+import { HEAD, LIGHT, WINDOW, WATER } from './glsl.js?v=bb3f8e20';
 
 // pale paints fade in the sun, strong ones keep their colour
 const PALE = `vec3 pale(vec3 c){ float h=max(c.r,max(c.g,c.b)), s=(h-min(c.r,min(c.g,c.b)))/max(h,.001); return mix(c,dot(c,vec3(.3,.6,.1))*vec3(1.02,1.,.965),.22*(1.-smoothstep(.40,.62,s))); }
@@ -282,13 +282,13 @@ void main(){ vec4 t=texture(uTex,vec3(vU.xy,floor(vU.z+.5))); float al=1.; if(vA
   bool palm=pl>=1.&&pl<3.;
   if(palm){ float old=(leaf?vA.z*2.04-1.04:vA.z*2.04)*mix(.30,1.,smoothstep(.1,.7,fract(vS.x*13.)))*(leaf?mix(.62,1.,vU.y):.7); if(leaf||vU.x>.5&&vU.x<.75) c=mix(c,dot(c,vec3(.3,.6,.1))*vec3(2.65,1.52,.32),clamp(old,0.,1.)*.92)*mix(.86,1.16,fract(vA.y*7.+vS.x*3.)); }     // palms: colours come from the picture, old fronds turn orange
   else if(twig) c*=.75+.55*vA.y;
-  else if(fir) c*=(vA.z<.9?.45:.78+.5*vA.y)*mix(vec3(.92,1.,1.12),vec3(1.10,1.02,.82),fract(vS.x*7.));
+  else if(fir){ c*=(vA.z<.9?.80:.85+.5*vA.y)*mix(vec3(.92,1.,1.12),vec3(1.10,1.02,.82),fract(vS.x*7.)); c=mix(c,vec3(.235,.275,.285),.42*uSnow); }
   else if(leaf){ float k=vA.y; int L=int(vU.z+.5); c*=.72+.5*k; c=mix(c,c*vec3(1.3,1.05,.62),step(.9,k)*.6); c*=mix(vec3(.84,1.,.92),vec3(1.12,1.,.86),vS.x);
     if(vS.y>.5&&k>.89) c=min(dot(t.rgb,vec3(.3,.6,.1))*vec3(6.4,4.1,.3),vec3(.8));   // cassia: hanging yellow flowers
     float l=dot(c,vec3(.3,.6,.1)); if(c.g>=max(c.r,c.b)) c=mix(c,l*vec3(1.02,1.12,.30),.74)*1.42;
     if(uFall>.002&&pl<16.){ if(vA.z<.9||pl>=3.&&pl<4.) c=mix(c,dot(c,vec3(.3,.6,.1))*vec3(1.75,1.10,.32),uFall*(1.-.75*uBare)*(vA.z<.9?.55:.25+.55*step(.5,fract(k*5.+vS.x*3.)))); else if(!(pl>=11.&&pl<12.||pl>=14.)) c=turned(c,l,k,vS.x); } }
   else c*=1.1;
-  if(uSnow>.002&&!palm){ float h=fract(vA.y*41.3+vS.x*5.); sn=fir&&leaf&&vA.z>.9?smoothstep(.34,.70,vUp*.62-abs(vU.x-.5)*.80+(t.g-.07)*2.2+.62*h-.10)*(gl_FrontFacing?1.:.10):fir&&leaf?0.:smoothstep(twig?-.35:.18,twig?.95:.86,vUp+.42*(h-.5))*(twig?.72:leaf?.90:.95); c=mix(c,SNOW*mix(.86,1.,vA.x),clamp(sn*uSnow,0.,1.)); }
+  if(uSnow>.002&&!palm){ float h=fract(vA.y*41.3+vS.x*5.); sn=fir&&leaf&&vA.z>.9?smoothstep(.16,.66,vUp*.62-abs(vU.x-.5)*.62+(t.g-.07)*2.0+.50*h-.06)*(gl_FrontFacing?1.:.22):fir&&leaf?.72*smoothstep(-.25,.75,sin(vU.y*64.+sin(vU.x*11.+vS.x*40.)*1.6)+(t.g-.07)*7.):smoothstep(twig?-.35:.18,twig?.95:.86,vUp+.42*(h-.5))*(twig?.72:leaf?.90:.95); c=mix(c,SNOW*mix(.86,1.,vA.x),clamp(sn*uSnow,0.,1.)); }
   gSnow=0.; o=vec4(lit(vP,Surf(c,N,leaf&&!twig?.55:.9,(palm?.15:leaf?.35:.2)*(1.-.8*sn*uSnow),vA.x,twig?.12:fir?.45:leaf?1.:0.,vec3(0))),al); }`;
 
 // leaves lit by the corner of each card
