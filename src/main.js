@@ -1,20 +1,21 @@
 // Raigachi in the browser: a small city engine over three.js (WebGL 2). Data: tools/web_pack.py.
 import * as T from '../vendor/three.module.js';
 import { OrbitControls } from '../vendor/OrbitControls.js';
-import { loadCity } from './data.js?v=9fe80f6b';
-import { makeMaterials } from './materials.js?v=9fe80f6b';
-import { Pipeline } from './pipeline.js?v=9fe80f6b';
-import { Traffic } from './traffic.js?v=9fe80f6b';
-import { setTime } from './light.js?v=9fe80f6b';
-import { People } from './people.js?v=9fe80f6b';
-import { bakeSky } from './skylight.js?v=9fe80f6b';
-import { isLite, bakeNoise, parts, breath } from './lite.js?v=9fe80f6b';
-import { loadRing, buildRing, ORBIT } from './ring.js?v=9fe80f6b';
-import { clearSite, buildTowers, AREA } from './towers.js?v=9fe80f6b';
-import { Around } from './around.js?v=9fe80f6b';
-import { SHRUBS, shrubGeo } from './shrub.js?v=9fe80f6b';
-import { makeCard } from './card.js?v=9fe80f6b';
-import { countStats } from './stats.js?v=9fe80f6b';
+import { loadCity } from './data.js?v=1bc64950';
+import { makeMaterials } from './materials.js?v=1bc64950';
+import { Pipeline } from './pipeline.js?v=1bc64950';
+import { Traffic } from './traffic.js?v=1bc64950';
+import { setTime } from './light.js?v=1bc64950';
+import { People } from './people.js?v=1bc64950';
+import { bakeSky } from './skylight.js?v=1bc64950';
+import { isLite, bakeNoise, parts, breath } from './lite.js?v=1bc64950';
+import { PAINTS, coat, loadRing, buildRing, ORBIT } from './ring.js?v=1bc64950';
+import { dressRoofs, pieceRoofs } from './roofs.js?v=1bc64950';
+import { clearSite, buildTowers, AREA } from './towers.js?v=1bc64950';
+import { Around } from './around.js?v=1bc64950';
+import { SHRUBS, shrubGeo } from './shrub.js?v=1bc64950';
+import { makeCard } from './card.js?v=1bc64950';
+import { countStats } from './stats.js?v=1bc64950';
 
 const $ = id => document.getElementById(id), Q = new URLSearchParams(location.search), v = x => ({ value: x }), V3 = (...a) => new T.Vector3(...a);
 const canvas = $('c'), renderer = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false, depth: false });
@@ -25,7 +26,7 @@ const t0 = performance.now(), ringData = Q.get('ring') === '0' ? null : loadRing
 // shared uniforms ----------------------------------------------------------------------------------------------------
 const E = M.east, S = M.south, nw = [-(E[0] * W + S[0] * H) / 2, -(E[1] * W + S[1] * H) / 2];
 const u = {
-  uTime: v(0), uNight: v(0), uLampOn: v(0), uOrigin: v(V3(M.origin_m[0], M.origin_m[1], 0)), uSunDir: v(V3(0, 1, 0)), uSunCol: v(V3()), uZenith: v(V3()), uHorizon: v(V3()), uBounce: v(V3()), uVoid: v(V3()), uGlow: v(V3()),
+  uTime: v(0), uNight: v(0), uLampOn: v(0), uOrigin: v(V3(M.origin_m[0], M.origin_m[1], 0)), uSunDir: v(V3(0, 1, 0)), uSunCol: v(V3()), uZenith: v(V3()), uHorizon: v(V3()), uBounce: v(V3()), uAway: v(V3()), uSunAt: v(V3(0, 1, 0)), uClouds: v(0), uVoid: v(V3()), uGlow: v(V3()),
   uTile: v(new T.Vector4(nw[0], nw[1], W, H)), uTileAxis: v(new T.Vector4(E[0], E[1], S[0], S[1])), uShadow: v(null), uShadowDyn: v(null), uShadowMat: v(new T.Matrix4()), uShadowPx: v(new T.Vector2()),
   uMask: v(city.tex.mask), uLampGrid: v(null), uLampData: v(null), uGrid: v(V3()), uFog: v(.0005), uHaze: v(2400), uWinGlow: v(1.9), uLit: v(.42), uWind: v(1), uMoonDir: v(V3(-.52, .60, .48).normalize()), uDisc: v(1), uInvVP: v(new T.Matrix4()),
   uSkyA: v(null), uSkyB: v(null), uAmb: v(V3(1.42, 1.05, .65)), uRefl: v(null), uReflMat: v(null), uReflOn: v(1), uRain: v(0), uWet: v(0), uCarOn: v(0), uNoise: v(null), uFbm: v(null), uShadowFar: v(null), uFarMat: v(new T.Matrix4()), uPool: v(null), uRing: v(0), uLampTop: v(100), uSiteAx: v(new T.Vector4(1, 0, 0, 1)), uSiteR: v([new T.Vector4(0, 1e5, 0, 0), new T.Vector4(0, 1e5, 0, 0)]),
@@ -49,8 +50,11 @@ const ring = town && await buildRing(town, { u, renderer, city, M, main, refl, g
 const upload = (g, n) => { const b = g.userData.b; g.instanceCount = n; g.userData.parts?.forEach(p => { if (p) p.instanceCount = n; }); b.clearUpdateRanges(); if (n) { b.addUpdateRange(0, n * b.stride); b.needsUpdate = true; } };
 
 // houses -------------------------------------------------------------------------------------------------------------
-const HA = [['iPos', 3, 0], ['iQuat', 4, 3], ['iScale', 3, 7], ['iPaint', 3, 10], ['iTrim', 3, 13], ['iMisc', 2, 16]], HI = city.arr('houses.inst');
+let NSCroofs = null; const HA = [['iPos', 3, 0], ['iQuat', 4, 3], ['iScale', 3, 7], ['iPaint', 3, 10], ['iTrim', 3, 13], ['iMisc', 2, 16]], HI = city.arr('houses.inst');
 const rand = (a, b) => { const s = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return s - Math.floor(s); };
+// every house its own coat of paint: the many white ones get different tints, the others a little lighter or darker
+{ const total = PAINTS.reduce((a, q) => a + q[0], 0), own = M.houses.map((h, i) => { let r = rand(i, 4.7) * total, c = PAINTS[0][1]; for (const [w, q] of PAINTS) if ((r -= w) <= 0) { c = q; break; } return c; });
+  for (const [, h, s, c] of M.ranges) for (let i = s; i < s + c; i++) { const o = i * 18 + 10; let q = [HI[o], HI[o + 1], HI[o + 2]]; if (q[0] > .87 && q[2] > .8) q = own[h]; q = coat(q, rand(h, 1.3), rand(h, 8.1)); HI[o] = q[0]; HI[o + 1] = q[1]; HI[o + 2] = q[2]; } }
 const site = Q.get('towers') === '0' ? null : clearSite(M, city, rand, u);        // the place for the client's towers
 const mods = M.modules.map((name, i) => {
   const r = M.ranges.filter(q => q[0] === i), n = r.reduce((a, q) => a + q[3], 0), all = new Float32Array(n * 18); let o = 0;
@@ -61,6 +65,7 @@ const mods = M.modules.map((name, i) => {
 });
 for (const m of mods) for (const g of m.g) if (g.index?.count) { if (!lite) add(g, mat.facade, main); else { g.userData.parts = parts(g); g.userData.parts.forEach((p, i) => { if (p) add(p, mat.parts[i], main, i === 2 ? 1 : 0); }); } }
 const body = site ? site.body : city.geo('body', { position: 'p', aN: 'n', aC: 'c' }); add(body, mat.body, [main, refl]); add(body, mat.depth.body, [shSt, shFar]);
+if (Q.get('roofs') !== '0') NSCroofs = dressRoofs([...pieceRoofs(M, body, HI), ...(ring?.deck ?? [])], { u, main, shadow: shSt, put: Object.assign((g, m, s) => add(g, m, s), { lite }) });
 const hs = M.houses.map(h => ({ c: V3(h[0], h[1] + 6, h[2]), r: h[3] + 7, lod: -2 })), fr = new T.Frustum(), pm = new T.Matrix4(), sph = new T.Sphere();
 let nearHouse = lite ? 45 : 95;
 function houseLod(cam) {
@@ -105,12 +110,23 @@ const trees = M.trees.map(t => { const a0 = city.arr(`t.${t.name}.inst`), d0 = s
   else { add(inst(geo[1], d, 8, TA), treeD, shSt); add(inst(geo[2], d, 8, TA), treeM, refl); }
   const g = geo.map(q => add(inst(q, new Float32Array(d.length), 8, TA, true), treeM, main, lite ? 2 : 0)); return { name: t.name, d, n, g, mir, lod: new Int8Array(n).fill(-2), h: t.height, r: Math.max(t.height, 6) }; });
 ring?.own(trees); let nearTree = lite ? [20, 100, ring ? 170 : 330, 230] : [60, 420, 1e9];
-function treeLod(cam) {
+// Which level every plant is drawn with. When the level of a plant in view changes, for a moment both are drawn: the leaves of the new one come one by one
+// and then the old ones go (gone() of the shader); so the crown is never bald and nothing jumps. old: the level that goes, at: when it began (1/32 s)
+const SWAP = 1.0;
+function pack(t, i, l, leave, n) { const a = t.g[l].userData.b.array, o = n[l]++ * 8; a.set(t.d.subarray(i * 8, i * 8 + 8), o); if (t.at[i]) a[o + 7] += (leave ? 2 : 0) + 4 * t.at[i]; }
+function levels(t, pick, top) {
+  const now = u.uTime.value, T0 = Math.max(Math.round(now * 32), 1); let ch = false; t.at ??= new Int32Array(t.n); t.old ??= new Int8Array(t.n).fill(-1);
+  for (let i = 0; i < t.n; i++) { const l = pick(i), was = t.lod[i]; if (t.at[i] && (now - t.at[i] / 32 > SWAP || l < 0)) { t.at[i] = 0; t.old[i] = -1; ch = true; } if (l === was) continue;
+    ch = true; t.lod[i] = l; if (was >= 0 && l >= 0 && !jump) { t.old[i] = was; t.at[i] = T0; } else { t.old[i] = -1; t.at[i] = 0; } }
+  if (!ch) return false; const n = t.g.map(() => 0); for (let i = 0; i < t.n; i++) { const l = t.lod[i], o = t.old[i]; if (l >= 0 && l <= top) pack(t, i, l, false, n); if (o >= 0 && o <= top) pack(t, i, o, true, n); }
+  t.g.forEach((g, l) => upload(g, n[l])); return true; }
+let jump = false;         // true: no soft change (the first picture, a camera that was put elsewhere)
+const camWas = V3(1e9, 0, 0);
+function treeLod(cam) { jump = camWas.distanceTo(cam.position) > 25; camWas.copy(cam.position);
   let any = false; const flat = lite && ring, k3 = flat ? nearTree[3] : 1e9;
-  for (const t of trees) { let ch = false; for (let i = 0; i < t.n; i++) { const o = i * 8, r = t.r * t.d[o + 5]; sph.center.set(t.d[o], t.d[o + 1] + r * .5, t.d[o + 2]); sph.radius = r * .75 + 3; const k = Math.min(r / 9, 1.4), d = cam.position.distanceTo(sph.center) - sph.radius;
-      const l = !fr.intersectsSphere(sph) ? -1 : d < nearTree[0] * k ? 0 : d < nearTree[1] * k ? 1 : d < nearTree[2] * k ? 2 : d < k3 * k ? 3 : 4; if (l !== t.lod[i]) { t.lod[i] = l; ch = true; } }
-    if (!ch) continue; any = true; const n = [0, 0, 0, 0]; for (let i = 0; i < t.n; i++) { const l = t.lod[i]; if (l >= 0 && l < 4) t.g[l].userData.b.array.set(t.d.subarray(i * 8, i * 8 + 8), n[l]++ * 8); } t.g.forEach((g, l) => upload(g, n[l])); }
-  if (flat && any) { let n = 0; const a = ring.mine.userData.b.array; for (const t of trees) for (let i = 0; i < t.n; i++) if (t.lod[i] === 4 && n < 2048) a.set(ring.row(t, i * 8), n++ * 6); upload(ring.mine, n); }
+  for (const t of trees) any = levels(t, i => { const o = i * 8, r = t.r * t.d[o + 5]; sph.center.set(t.d[o], t.d[o + 1] + r * .5, t.d[o + 2]); sph.radius = r * .75 + 3; const k = Math.min(r / 9, 1.4), d = cam.position.distanceTo(sph.center) - sph.radius, m = d / k;
+    if (!fr.intersectsSphere(sph)) return -1; const at = m < nearTree[0] ? 0 : m < nearTree[1] ? 1 : m < nearTree[2] ? 2 : m < k3 ? 3 : 4, w = t.lod[i]; if (w >= 0 && at !== w && Math.abs(at - w) === 1) { const edge = [...nearTree.slice(0, 3), k3][Math.min(at, w)]; if (Math.abs(m / edge - 1) < .04) return w; } return at; }, 3) || any;       // 4 % of slack: no flutter at the border
+  if (flat && any) { let n = 0; const a = ring.mine.userData.b.array; for (const t of trees) for (let i = 0; i < t.n; i++) if ((t.lod[i] === 4 || t.old[i] === 4) && n < 2048) a.set(ring.row(t, i * 8), n++ * 6); upload(ring.mine, n); }
 }
 
 // low planting: three shapes by the distance, the simplest one in the mirrors
@@ -118,8 +134,7 @@ const shrubs = Object.keys(SHRUBS).filter(k => bushes[k]?.length).map(k => { con
   return { k, d, n, g: geo.map(q => add(inst(q, new Float32Array(d.length), 8, TA, true), treeM, main, lite ? 2 : 0)), lod: new Int8Array(n).fill(-2) }; });
 let nearShrub = lite ? [16, 95, 420] : [38, 170, 900];
 function shrubLod(cam) {
-  for (const t of shrubs) { let ch = false; for (let i = 0; i < t.n; i++) { const o = i * 8, r = t.d[o + 4] * 1.1; sph.center.set(t.d[o], t.d[o + 1] + r * .4, t.d[o + 2]); sph.radius = r; const d = cam.position.distanceTo(sph.center), l = d > nearShrub[2] || !fr.intersectsSphere(sph) ? -1 : d < nearShrub[0] ? 0 : d < nearShrub[1] ? 1 : 2; if (l !== t.lod[i]) { t.lod[i] = l; ch = true; } }
-    if (!ch) continue; const n = [0, 0, 0]; for (let i = 0; i < t.n; i++) { const l = t.lod[i]; if (l >= 0) t.g[l].userData.b.array.set(t.d.subarray(i * 8, i * 8 + 8), n[l]++ * 8); } t.g.forEach((g, l) => upload(g, n[l])); }
+  for (const t of shrubs) levels(t, i => { const o = i * 8, r = t.d[o + 4] * 1.1; sph.center.set(t.d[o], t.d[o + 1] + r * .4, t.d[o + 2]); sph.radius = r; const d = cam.position.distanceTo(sph.center); return d > nearShrub[2] || !fr.intersectsSphere(sph) ? -1 : d < nearShrub[0] ? 0 : d < nearShrub[1] ? 1 : 2; }, 2);
 }
 
 // grass: 11 blades a tuft
@@ -159,16 +174,17 @@ const tr = new Traffic(M, edge, ring ? (x, z) => 915 - Math.hypot(x, z) : edge),
 for (const s of M.signals) { const src = city.arr(`s.${s.name}.inst`), d = new Float32Array(s.n * 12); for (let i = 0; i < s.n; i++) { d.set(src.subarray(i * 11, i * 11 + 11), i * 12); d[i * 12 + 7] = sigId(...s.who[i]); } const g = inst(city.geo(`s.${s.name}`), d, 12, PA); add(g, sigM, [main, refl]); add(g, mat.depth.prop, shSt); }
 const still = refl.children.length, MAXC = ring ? 44 : 26, farCar = 220, KIND = { bus: 1, van: 2, truck: 3, suv: 4, auto: 5 }, CA = [['iA', 4, 0], ['iC', 4, 4]], carTex = v(city.tex.cars), cars = M.cars.map((c, i) => { const g = inst(city.geo(`c.${c.name}${lite ? '.1' : ''}`, { position: 'p', aN: 'n', uv: 'u' }), new Float32Array(MAXC * 8), 8, CA, true); add(g, mat.car({ ...around?.u, uTex: carTex, uBox: v(new T.Vector4(c.x[0], c.x[1], c.w / 2, c.h)) }), [main, refl]); add(g, mat.depth.car, shDy); return g; });
 const bq = new T.BufferGeometry(); bq.setAttribute('position', new T.Float32BufferAttribute([0, 0, -1, 0, 0, 1, 1, 0, 1, 0, 0, -1, 1, 0, 1, 1, 0, -1], 3)); const beams = inst(bq, new Float32Array(140 * 8), 8, CA, true); add(beams, mat.beam, main, 15);
-tr.fill(Q.has('cars') ? +Q.get('cars') : ring ? 52 : 18); tr.crowd(Q.has('people') ? +Q.get('people') : 110);
+tr.fill(Q.has('cars') ? +Q.get('cars') : ring ? 52 : 18); tr.crowd(Q.has('people') ? +Q.get('people') : 110); if (site && Q.get('people') !== '0') tr.guests(site.walks, site.y);
+const parked = (site?.cars ?? []).map(q => ({ ...q, mi: M.cars.findIndex(c => c.name === q.name) })).filter(q => q.mi >= 0);
 const folk = new People({ city, M, mat, inst, add, upload, scenes: { main, refl, shDy }, list: tr.people, lite });
 const movers = refl.children.slice(still).map(o => o.geometry); if (ring) movers.push(ring.cars);        // the photographs for the glass are taken without them
 function moveAll(dt) {
   const n = Math.min(Math.ceil(dt / .05), 4); for (let i = 0; i < n; i++) tr.step(dt / n);
   for (const j of tr.J.values()) j.groups.forEach((_, g) => { const k = sigId(j.id, g); if (k < 31) phases[k] = tr.phase(j, g); });
-  const c = new Array(cars.length).fill(0); let b = 0, w = 0; for (const q of tr.cars) { if (q.fade <= .01 || c[q.mi] >= MAXC) continue; const hyp = Math.hypot(q.x - cam.position.x, cam.position.y, q.z - cam.position.z);
+  const c = new Array(cars.length).fill(0); let b = 0, w = 0; for (const list of [parked, tr.cars]) for (const q of list) { if (q.fade <= .01 || c[q.mi] >= MAXC) continue; const hyp = Math.hypot(q.x - cam.position.x, cam.position.y, q.z - cam.position.z);
     if (ring && hyp > farCar && w < ring.max) { const m = M.cars[q.mi]; ring.cars.userData.b.array.set([q.x, 0, q.z, q.yaw, ...q.paint, q.fade * (q.brake > .5 ? -1 : 1), m.len, m.w, m.h, KIND[m.name] ?? 0], w++ * 12); if (q.name === undefined && m.name === 'auto') ring.cars.userData.b.array.set([.62, .40, .01], w * 12 - 8); }
-    else { const a = cars[q.mi].userData.b.array, o = c[q.mi]++ * 8; a[o] = q.x; a[o + 1] = .01; a[o + 2] = q.z; a[o + 3] = q.yaw; a[o + 4] = q.paint[0]; a[o + 5] = q.paint[1]; a[o + 6] = q.paint[2]; a[o + 7] = q.fade * (q.brake > .5 ? -1 : 1); }
-    if (b < 140 && hyp < 700) { const e = beams.userData.b.array, k = b++ * 8; e[k] = q.x; e[k + 1] = 0; e[k + 2] = q.z; e[k + 3] = q.yaw; e[k + 4] = M.cars[q.mi].x[1] - .2; e[k + 7] = q.fade * Math.min(Math.max(tr.rim(q.x + Math.cos(q.yaw) * 12, q.z - Math.sin(q.yaw) * 12) / 4, 0), 1); } }
+    else { const a = cars[q.mi].userData.b.array, o = c[q.mi]++ * 8; a[o] = q.x; a[o + 1] = q.y ?? .01; a[o + 2] = q.z; a[o + 3] = q.yaw; a[o + 4] = q.paint[0]; a[o + 5] = q.paint[1]; a[o + 6] = q.paint[2]; a[o + 7] = q.fade * (q.brake > .5 ? -1 : 1); }
+    if (b < 140 && hyp < 700 && !q.still) { const e = beams.userData.b.array, k = b++ * 8; e[k] = q.x; e[k + 1] = 0; e[k + 2] = q.z; e[k + 3] = q.yaw; e[k + 4] = M.cars[q.mi].x[1] - .2; e[k + 7] = q.fade * Math.min(Math.max(tr.rim(q.x + Math.cos(q.yaw) * 12, q.z - Math.sin(q.yaw) * 12) / 4, 0), 1); } }
   cars.forEach((g, i) => upload(g, c[i])); upload(beams, b); if (ring) upload(ring.cars, w);
   folk.step(dt, cam, u.uRain.value);
 }
@@ -184,7 +200,7 @@ function rainStep(dt) {
 }
 
 // sky, camera, time --------------------------------------------------------------------------------------------------
-const skyM = mat.sky({}); add(new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)), skyM, [main, refl], 10);
+const skyM = mat.sky({ uSkyPic: v(city.tex.sky) }); add(new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)), skyM, [main, refl], 10);
 pipe.onCamera = c => { u.uInvVP.value.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse).invert(); skyM.uniformsNeedUpdate = true; };
 const cam = new T.PerspectiveCamera(32, 1, .8, 8000); cam.position.set(-150, 175, 330); const ctl = new OrbitControls(cam, canvas);
 Object.assign(ctl, { enableDamping: true, dampingFactor: .07, minDistance: 9, maxDistance: 900, maxPolarAngle: 1.53, zoomToCursor: true, rotateSpeed: .55, autoRotate: true, autoRotateSpeed: .35 }); ctl.target.set(-20, 6, 8); const whole = () => { const tall = innerWidth < innerHeight; return [V3(-2, tall ? 42 : 46, 24), tall ? 237 : 233, .1134]; };      // both towers with the tips of the masts: the target, the distance, the angle
@@ -295,4 +311,4 @@ await Promise.all(jobs); $('pro').style.width = '94%'; if (!Q.has('cold')) await
 if (towers) towers.flat.load().then(() => { renderer.setRenderTarget(pipe.main); const j = renderer.compileAsync(towers.flat, cam, main); renderer.setRenderTarget(null); return j; }).catch(e => console.error(e));          // the furniture comes when the city is already on the screen
 // for checks from the console: NSC.time(20), NSC.view([x,y,z],[x,y,z]), await NSC.bench()
 const stats = home && countStats(home);
-window.NSC = { ring, towers, stats, card: home, flat: (id, m, move) => home.open(home.parse(id), m, move), around, site, choose: (t, f, m) => choose(t ? { t: t - 1, f: f - 1 } : null, m), set tree(x) { nearTree = x; for (const t of trees) t.lod.fill(-2); }, trees, load: { data: t1 - t0 | 0, shaders: t2 - t1 | 0, first: t3 - t2 | 0 }, rain(r, now) { setRain(!!r); if (now) { rainK = wetK = r ? .999 : .001; } }, u, scene: main, mat, cam, ctl, pipe, look, tr, renderer, lights, M, frame, time: applyTime, view, set near(x) { nearHouse = x; }, get fps() { return fps; }, lite, bench(n = 40) { const gl = renderer.getContext(), px = new Uint8Array(4), done = () => { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); }; frame(.016); done(); const a = performance.now(); for (let i = 0; i < n; i++) frame(.016); done(); return { ms: +((performance.now() - a) / n).toFixed(2), tris: renderer.info.render.triangles, calls: renderer.info.render.calls, size: [pipe.size.x, pipe.size.y] }; } };
+window.NSC = { roofs: NSCroofs, ring, towers, stats, card: home, flat: (id, m, move) => home.open(home.parse(id), m, move), around, site, choose: (t, f, m) => choose(t ? { t: t - 1, f: f - 1 } : null, m), set tree(x) { nearTree = x; for (const t of trees) t.lod.fill(-2); }, trees, load: { data: t1 - t0 | 0, shaders: t2 - t1 | 0, first: t3 - t2 | 0 }, rain(r, now) { setRain(!!r); if (now) { rainK = wetK = r ? .999 : .001; } }, u, scene: main, mat, cam, ctl, pipe, look, tr, renderer, lights, M, frame, time: applyTime, view, set near(x) { nearHouse = x; }, get fps() { return fps; }, lite, bench(n = 40) { const gl = renderer.getContext(), px = new Uint8Array(4), done = () => { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); }; frame(.016); done(); const a = performance.now(); for (let i = 0; i < n; i++) frame(.016); done(); return { ms: +((performance.now() - a) / n).toFixed(2), tris: renderer.info.render.triangles, calls: renderer.info.render.calls, size: [pipe.size.x, pipe.size.y] }; } };

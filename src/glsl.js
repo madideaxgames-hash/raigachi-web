@@ -41,18 +41,23 @@ vec3 qrot(vec4 q, vec3 v){ return v+2.*cross(q.xyz,cross(q.xyz,v)+q.w*v); }
 `;
 
 export const LIGHT = NOISE + `
-uniform vec3 uSunDir, uSunCol, uZenith, uHorizon, uBounce, uVoid, uGlow; uniform vec4 uTile, uTileAxis;
+uniform vec3 uSunDir, uSunCol, uZenith, uHorizon, uAway, uSunAt, uBounce, uVoid, uGlow; uniform float uClouds; uniform vec4 uTile, uTileAxis;
 uniform sampler2DShadow uShadow, uShadowDyn, uShadowFar; uniform mat4 uShadowMat, uFarMat; uniform vec2 uShadowPx; uniform sampler2D uPool; uniform float uRing;   // uRing: metres to the edge of the surroundings, 0 = none
 uniform sampler2D uMask, uLampGrid, uLampData, uRefl; uniform mat4 uReflMat; uniform float uReflOn; uniform vec3 uGrid; uniform float uFog, uWinGlow, uLit, uLampTop;
 
 vec2 tileUV(vec3 p){ vec2 q=p.xz-uTile.xy; return vec2(dot(q,uTileAxis.xy)/uTile.z, dot(q,uTileAxis.zw)/uTile.w); }
+// the horizon: uHorizon on the side of the sun, uAway opposite to it (they differ only when the sun is low). uSunAt: the real sun, also after sunset
+vec3 hzn(vec3 d){ float k=clamp(dot(d.xz,uSunAt.xz)*.56+.5,0.,1.); return mix(uAway,uHorizon,k*k*(3.-2.*k)); }
 vec3 skyCol(vec3 d){
-  float y=d.y; float t=pow(clamp(1.-max(y,0.),0.,1.),3.9);
-  vec3 c=mix(uZenith,uHorizon,t);
+  float y=d.y; float t=pow(clamp(1.-max(y,0.),0.,1.),5.);
+  vec3 c=mix(uZenith,hzn(d),t);
   c=mix(c,uVoid,smoothstep(.02,-.35,y));
-  float s=max(dot(d,uSunDir),0.);
+  float s=max(dot(d,uSunAt),0.);
   c+=uGlow*(pow(s,6.)*.35+pow(s,48.)*.8)*smoothstep(-.25,.05,y);
   return c; }
+// shadows of the clouds: large soft spots that drift over the city; the place of the towers gets less of them
+float cloudShade(vec3 P){ if(uClouds<.01) return 1.; vec2 q=(P.xz-uSunDir.xz*(P.y/max(uSunDir.y,.2)))*.0105+vec2(uTime*.045,uTime*.021); q+=vec2(sin(q.y*.73+1.3),sin(q.x*.61+4.1))*.9;
+  float s=sin(q.x*1.1)*sin(q.y*1.27+.6)+.55*sin(q.x*2.3+q.y*.7+2.)*sin(q.y*2.1-q.x*.5)+.16*sin(q.x*6.1+1.7*sin(q.y*2.9))*sin(q.y*5.3+1.3*sin(q.x*3.7)); return 1.-uClouds*smoothstep(.18,.62,s)*mix(.45,1.,smoothstep(50.,190.,length(P.xz))); }
 // around the piece (ring.js): one coarse shadow map for everything, a picture of the light under the street lamps
 float farShadow(vec3 P, vec3 N){ if(uRing<=0.) return 1.; vec3 q=(uFarMat*vec4(P+N*.8+uSunDir*.6,1.)).xyz; q.z-=.0002; return texture(uShadowFar,q); }
 vec3 poolLight(vec3 P, vec3 N){ if(uLampOn<.004||uRing<=0.) return vec3(0); vec3 e=textureLod(uPool,(P.xz+N.xz*1.6)/2048.+.5,0.).rgb; return e*e*3.*mix(.55*(1.-smoothstep(4.,9.5,P.y)),1.,max(N.y,0.))*(1.-smoothstep(7.,11.,P.y))*uLampOn; }
@@ -66,19 +71,22 @@ float gLag=0.;      // a moving storey looks its shadow up where it stood when t
 float sunShadow(vec3 P, vec3 N){ P.y+=gLag;
   float nl=clamp(dot(N,uSunDir),0.,1.);
   vec3 q=(uShadowMat*vec4(P+N*(.10+.22*(1.-nl)),1.)).xyz; q.z-=.00022;
-  if(any(lessThan(q.xy,vec2(0)))||any(greaterThan(q.xy,vec2(1)))) return farShadow(P,N);
+  float cl=cloudShade(P); if(any(lessThan(q.xy,vec2(0)))||any(greaterThan(q.xy,vec2(1)))) return farShadow(P,N)*cl;
 #if defined(VLIT)
-  return texture(uShadow,q);
+  return texture(uShadow,q)*cl;
 #elif defined(LITE)
-  vec2 e=uShadowPx*.85; return .25*(texture(uShadow,vec3(q.xy+vec2(e.x,e.y*.4),q.z))+texture(uShadow,vec3(q.xy+vec2(-e.x*.4,e.y),q.z))+texture(uShadow,vec3(q.xy+vec2(-e.x,-e.y*.4),q.z))+texture(uShadow,vec3(q.xy+vec2(e.x*.4,-e.y),q.z)))*texture(uShadowDyn,q);
+  vec2 e=uShadowPx*.85; return .25*(texture(uShadow,vec3(q.xy+vec2(e.x,e.y*.4),q.z))+texture(uShadow,vec3(q.xy+vec2(-e.x*.4,e.y),q.z))+texture(uShadow,vec3(q.xy+vec2(-e.x,-e.y*.4),q.z))+texture(uShadow,vec3(q.xy+vec2(e.x*.4,-e.y),q.z)))*texture(uShadowDyn,q)*cl;
 #else
   float a=h1(gl_FragCoord.xy)*6.2832, ca=cos(a), sa=sin(a); mat2 R=mat2(ca,sa,-sa,ca);
   float s=0.; for(int i=0;i<8;i++){ float r=sqrt((float(i)+.5)/8.), t=float(i)*2.39996;
     s+=texture(uShadow,vec3(q.xy+R*(vec2(cos(t),sin(t))*r)*uShadowPx*2.1,q.z)); }
   float dyn=texture(uShadowDyn,vec3(q.xy,q.z));
-  return s/8.*dyn;
+  return s/8.*dyn*cl;
 #endif
 }
+// leaves: how far outside the crown the sun is asked for (the crown must not lie in its own shadow), how much light comes through a leaf
+#define LEAF_OUT 1.3
+#define THROUGH .62
 struct Surf { vec3 alb; vec3 N; float rough; float spec; float ao; float trans; vec3 emi; };
 vec3 ggx(vec3 N, vec3 V, vec3 L, float rough, float f0){
   vec3 H=normalize(V+L); float a=max(rough*rough,.004), a2=a*a, nh=max(dot(N,H),0.), nv=max(dot(N,V),.05), nl=max(dot(N,L),0.);
@@ -130,26 +138,26 @@ vec3 wetMirror(vec3 c, vec3 P, float pud, float film, float px){
 #ifdef LITE
 // light that does not depend on the paint: the shader multiplies it by the paint later. ad: gloss and haze, k: what the haze leaves
 vec3 lightOnly(vec3 P, vec3 N, float ao, float tr, out vec3 ad, out float k){
-  vec3 V=cameraPosition-P; float d=length(V); V/=d; float sh=sunShadow(P,mix(N,uSunDir,tr*.6)), nl=dot(N,uSunDir);
-  vec3 c=uSunCol*sh*(max(mix(nl,(nl+.35)/1.35,tr),0.)+vec3(.95,1.15,.45)*tr*.24*pow(max(dot(-V,uSunDir)*.5+.5,0.),2.));
+  vec3 V=cameraPosition-P; float d=length(V); V/=d; float sh=sunShadow(P+(N*.5+uSunDir*.5)*LEAF_OUT*tr,mix(N,uSunDir,tr*.6)), nl=dot(N,uSunDir);
+  vec3 c=uSunCol*sh*(max(mix(nl,(nl+.35)/1.35,tr),0.)+vec3(1.05,1.15,.32)*tr*THROUGH*pow(max(dot(-V,uSunDir)*.5+.5,0.),2.));
   vec3 bc; float vis=skyVis(P,N,bc); vis=mix(vis,max(vis,.5+.3*N.y),tr*.45); bc=mix(bc,vec3(dot(bc,vec3(.3,.6,.1))),1.-uAmb.z);
-  vec3 sky=mix(uHorizon,uZenith,.42+.22*N.y)*mix(vec3(1.04,1.,.88),vec3(1),uNight)+.02*uGlow, sunB=uSunCol*max(uSunDir.y,0.)*.8+mix(uHorizon,uZenith,.6)*.6;
+  vec3 sky=mix(hzn(N),uZenith,.42+.22*N.y)*mix(vec3(1.04,1.,.88),vec3(1),uNight)+.02*uGlow, sunB=uSunCol*max(uSunDir.y,0.)*.8+mix(uHorizon,uZenith,.6)*.6;
   c+=(sky*uAmb.x*vis+(bc*sunB*uAmb.y+uBounce*.30)*(1.-vis))*ao;
   c+=lampLight(P,N,V,Surf(vec3(1),N,.9,0.,ao,tr,vec3(0)))*mix(1.,ao,.6);
-  k=exp(-d*uFog*exp(-max(P.y,0.)*.012)); ad=mix(uHorizon,uVoid,.35)*(1.-k)+uSunCol*ggx(N,V,uSunDir,.55,.04)*.35*tr*sh*k; return c; }
+  k=exp(-d*uFog*exp(-max(P.y,0.)*.012)); ad=mix(hzn(-V),uVoid,.35)*(1.-k)+uSunCol*ggx(N,V,uSunDir,.55,.04)*.35*tr*sh*k; return c; }
 vec3 litMatte(vec3 P, vec3 N, vec3 alb, float ao){ vec3 ad; float k; vec3 l=lightOnly(P,N,ao,0.,ad,k); float up=smoothstep(.35,.8,N.y); return alb*(1.-uWet*(.16+.22*up))*l*k+ad; }
 #endif
 vec3 lit(vec3 P, Surf s){
   if(uWet>.002){ float up=smoothstep(.35,.8,s.N.y)*(1.-s.trans); s.alb*=1.-uWet*(.16+.22*up)*step(s.trans,.5)*step(.1,s.rough); s.rough=mix(s.rough,min(s.rough,.30),uWet*(.35+.6*up)*(1.-.5*s.trans)); s.spec=mix(s.spec,1.,uWet*max(up,.3)); }
   vec3 V=normalize(cameraPosition-P); vec3 N=s.N;
-  float sh=sunShadow(P,mix(N,uSunDir,s.trans*.6)); gSun=sh; float nl=dot(N,uSunDir);
+  float sh=sunShadow(P+(N*.5+uSunDir*.5)*LEAF_OUT*s.trans,mix(N,uSunDir,s.trans*.6)); gSun=sh; float nl=dot(N,uSunDir);
   float dif=max(mix(nl,(nl+.35)/1.35,s.trans),0.);
   vec3 c=s.alb*uSunCol*dif*sh;
-  c+=s.alb*vec3(.95,1.15,.45)*uSunCol*s.trans*.24*pow(max(dot(-V,uSunDir)*.5+.5,0.),2.)*sh;      // light through the leaves
+  c+=s.alb*vec3(1.05,1.15,.32)*uSunCol*s.trans*THROUGH*pow(max(dot(-V,uSunDir)*.5+.5,0.),2.)*sh;      // light through the leaves
   c+=uSunCol*ggx(N,V,uSunDir,s.rough,.04)*s.spec*sh;
   vec3 bc; float vis=skyVis(P,N,bc); vis=mix(vis,max(vis,.5+.3*N.y),s.trans*.45);
   bc=mix(bc,vec3(dot(bc,vec3(.3,.6,.1))),1.-uAmb.z);
-  vec3 sky=mix(uHorizon,uZenith,.42+.22*N.y)*mix(vec3(1.04,1.,.88),vec3(1),uNight)+.02*uGlow, sunB=uSunCol*max(uSunDir.y,0.)*.8+mix(uHorizon,uZenith,.6)*.6;
+  vec3 sky=mix(hzn(N),uZenith,.42+.22*N.y)*mix(vec3(1.04,1.,.88),vec3(1),uNight)+.02*uGlow, sunB=uSunCol*max(uSunDir.y,0.)*.8+mix(uHorizon,uZenith,.6)*.6;
   vec3 amb=sky*uAmb.x*vis+(bc*sunB*uAmb.y+uBounce*.30)*(1.-vis);
   c+=s.alb*amb*s.ao;
   vec3 R=reflect(-V,N); float f=.04+.96*pow(clamp(1.-dot(N,V),0.,1.),5.);
@@ -160,7 +168,7 @@ vec3 lit(vec3 P, Surf s){
   c+=lampLight(P,N,V,s)*mix(1.,s.ao,.6);
   c+=s.emi;
   float d=length(cameraPosition-P); float fg=1.-exp(-d*uFog*exp(-max(P.y,0.)*.012));
-  return mix(c,mix(uHorizon,uVoid,.35),fg); }
+  return mix(c,mix(hzn(-V),uVoid,.35),fg); }
 #endif
 `;
 
@@ -206,5 +214,5 @@ vec3 pool(vec2 q, vec2 h, vec3 P, vec4 ax){
   vec3 lamp=vec3(0.); if(uLampOn>.004){ if(h.x<100.) for(int i=-1;i<=1;i++){ vec3 L=vec3(float(i)*h.x*.62,-.62,h.y-.04)-H; float l2=dot(L,L); lamp+=vec3(.62,.95,1.)*(max(dot(N,L)/sqrt(l2+.01),0.)*2.4+.45)/(l2+.35); if(!dry) lamp+=vec3(3.2,4.4,4.6)*smoothstep(.13,.08,sqrt(l2)); } else lamp=vec3(.62,.95,1.)*.8; lamp*=uLampOn*(.66+.38*ca)*.62; }
   vec3 path=exp(-(k+deep*.9)*vec3(.50,.085,.050)), c=alb*(E+lamp); if(dry) c=alb*(E+lamp*.25); else { c=c*path+vec3(.006,.085,.115)*(1.-exp(-k*.55))*(amb*1.3+uSunCol*max(uSunDir.y,0.)*sh*.28+lamp*.9);
     vec3 R=reflect(d,n); R.y=abs(R.y); R=vec3(ax.x*R.x+ax.z*R.z,R.y,ax.y*R.x+ax.w*R.z); float F=.02+.98*pow(1.-max(dot(-d,n),0.),5.), sd=max(dot(R,uSunDir),0.); c=mix(c,skyCol(R),min(F*1.25,.85))+uSunCol*(1.-uRain)*sh*(pow(sd,700.)*3.+pow(sd,90.)*.12); }
-  return mix(c,mix(uHorizon,uVoid,.35),1.-exp(-dist*uFog*exp(-max(P.y,0.)*.012))); }
+  return mix(c,mix(hzn(W),uVoid,.35),1.-exp(-dist*uFog*exp(-max(P.y,0.)*.012))); }
 `;

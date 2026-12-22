@@ -2,11 +2,11 @@
 // trees are flat pictures taken of the real models at the start, the ground is one picture, the light of the street lamps another one.
 // Data: tools/web_ring.py. Beyond the edge the city goes on in pictures: far.js.
 import * as T from '../vendor/three.module.js';
-import { unpack } from './data.js?v=9fe80f6b';
-import { HEAD, LIGHT, WINDOW } from './glsl.js?v=9fe80f6b';
-import { GROUND_C, TREE_V, TREE_F } from './materials.js?v=9fe80f6b';
-import { buildFar } from './far.js?v=9fe80f6b';
-import { breath } from './lite.js?v=9fe80f6b';
+import { unpack } from './data.js?v=1bc64950';
+import { HEAD, LIGHT, WINDOW } from './glsl.js?v=1bc64950';
+import { GROUND_C, TREE_V, TREE_F } from './materials.js?v=1bc64950';
+import { buildFar } from './far.js?v=1bc64950';
+import { breath } from './lite.js?v=1bc64950';
 
 export const ORBIT = 600;                                          // metres from the middle: the camera goes no further
 const TYPES = { f32: Float32Array, u32: Uint32Array, u16: Uint16Array, i8: Int8Array, u8: Uint8Array, i16: Int16Array }, v = x => ({ value: x });
@@ -19,24 +19,24 @@ export async function loadRing(name) {
 // the same light as lit() of glsl.js, but the sky and the neighbours are a number, and the lamps are a picture
 const RING = LIGHT + `
 vec3 ringLight(vec3 P, vec3 N, float vis, float sh, float wrap){ float nl=dot(N,uSunDir);
-  vec3 sky=mix(uHorizon,uZenith,.42+.22*N.y)*mix(vec3(1.04,1.,.88),vec3(1),uNight)+.02*uGlow, sunB=uSunCol*max(uSunDir.y,0.)*.8+mix(uHorizon,uZenith,.6)*.6;
-  return uSunCol*sh*max(mix(nl,(nl+.35)/1.35,wrap),0.)+sky*uAmb.x*vis+(vec3(.19,.165,.13)*sunB*uAmb.y+uBounce*.30)*(1.-vis); }
+  vec3 sky=mix(hzn(N),uZenith,.42+.22*N.y)*mix(vec3(1.04,1.,.88),vec3(1),uNight)+.02*uGlow, sunB=uSunCol*max(uSunDir.y,0.)*.8+mix(uHorizon,uZenith,.6)*.6;
+  return uSunCol*sh*cloudShade(P)*max(mix(nl,(nl+.35)/1.35,wrap),0.)+sky*uAmb.x*vis+(vec3(.19,.165,.13)*sunB*uAmb.y+uBounce*.30)*(1.-vis); }
 uniform float uHaze;        // metres: how far the air stays clear
 // air, not a wall of fog: it grows slowly with the distance and takes the colour of the sky only at the horizon
-vec3 veil(vec3 c, vec3 P){ vec3 V=P-cameraPosition; float d=length(V), f=1.-exp(-d*uFog*exp(-max(P.y,0.)*.012)-pow(max(d-250.,0.)/uHaze,1.5)); f=max(f,smoothstep(3000.,4250.,length(P.xz))); return mix(c,mix(mix(uHorizon,uVoid,.35),skyCol(V/d),smoothstep(700.,3000.,d)),f); }
+vec3 veil(vec3 c, vec3 P){ vec3 V=P-cameraPosition; float d=length(V), f=1.-exp(-d*uFog*exp(-max(P.y,0.)*.012)-pow(max(d-250.,0.)/uHaze,1.5)); f=max(f,smoothstep(3000.,4250.,length(P.xz))); return mix(c,mix(mix(hzn(V/d),uVoid,.35),skyCol(V/d),smoothstep(700.,3000.,d)),f); }
 `;
 const HOUSE_V = HEAD + `
 in vec4 position; in vec4 aN, aC; in vec2 aU; out vec3 vP; out vec2 vU; flat out vec3 vN; flat out vec4 vC; flat out ivec2 vK;    // aN.w: storeys; position.w: what it is
 void main(){ vP=position.xyz*.05; vN=aN.xyz/127.; vC=vec4(aC.rgb*aC.rgb,aC.a); vU=aU/256.; vK=ivec2(position.w+.5,aN.w+.5); gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }`;
 const HOUSE_F = HEAD + RING + WINDOW + `
 uniform sampler2DArray uWin; in vec3 vP; in vec2 vU; flat in vec3 vN; flat in vec4 vC; flat in ivec2 vK; out vec4 o;
-void main(){ vec3 N=vN; if(dot(N,cameraPosition-vP)<0.) N=-N; int k=vK.x&15; vec3 c=vC.rgb,e=vec3(0); float seed=vC.a,vis=.46,dirt=fbm3(vP.xz*.21+vP.y*.13+seed*31.);
+void main(){ vec3 N=vN; if(dot(N,cameraPosition-vP)<0.) N=-N; int k=vK.x&15; vec3 c=vC.rgb,e=vec3(0); float seed=vC.a,vis=.46,dirt=N.y>.5?fbm3(vP.xz*.21+seed*31.):fbm3(vec2(dot(vP.xz,vec2(-N.z,N.x))*.62,vP.y*.075)+seed*31.);
   if(k==0){ vec2 id=floor(vU); vec4 t=vec4(.83,0.,0.,0.);
     if(id.y<float(vK.y)){ float r=h1(id+seed*97.), big=float(vK.x>>4&1), L=id.y<.5?((vK.x&32)!=0?4.:3.):r<.10+.22*big?2.:r>.86?5.:seed<.55?0.:1.; t=texture(uWin,vec3(vU,L));
       vec3 frame=mix(vec3(.72,.71,.67),vC.rgb,step(.6,fract(seed*7.3))), door=mix(vec3(.16,.07,.035),vec3(.05,.14,.17),step(.5,fract(r*9.+seed)));
       c=mix(c,frame,t.g); c=mix(c,door,t.b);
       if(uLampOn>.001&&t.a>.02){ float bh=fract(seed*5.77), wh=h1(id*vec2(1.7,3.1)+seed*41.); if(L==4.||wh<uLit*(bh<.12?0.:.4+1.3*bh)) e=roomLight(fract(wh*91.+bh*53.),.5*bh+.25,fract(wh*37.))*uWinGlow*uLampOn*t.a*(L==4.?.75*step(.35,r):.62); } }
-    c*=t.r*1.2*(.80+.34*dirt); c=mix(c,vec3(.030,.038,.045)+uZenith*.05,t.a); vis=mix(.30,.50,smoothstep(0.,9.,vP.y)); c*=mix(.72,1.,smoothstep(0.,1.3,vP.y)); }
+    c*=t.r*1.2*(.62+.70*dirt); c=mix(c,vec3(.030,.038,.045)+uZenith*.05,t.a); vis=mix(.30,.50,smoothstep(0.,9.,vP.y)); c*=mix(.72,1.,smoothstep(0.,1.3,vP.y)); }
   else if(k==1){ c*=.62+.70*dirt; vis=.94; }
   else if(k==2) c*=.80+.30*dirt;
   if(N.y>.5) vis=.94;
@@ -77,7 +77,7 @@ void main(){ int k=int(iA.w+.5); float s=iA.z, R=uKind[k].x*s; vec3 C=vec3(iA.x,
   vL=vec3(0);        // the shadow pass must not read the map it draws into
 #else
   vec3 N=normalize(D*.55+r*q.x*.75+u*q.y*.75+vec3(0,.25,0)); float sh=farShadow(C+uSunDir*R*1.15,vec3(0)); vec3 tr=vec3(.95,1.15,.45)*.24*pow(max(dot(-D,uSunDir)*.5+.5,0.),2.);
-  vL=(ringLight(C,N,(.62+.26*N.y)*uVis,sh*uSun2,1.)+uSunCol*sh*tr+poolLight(vec3(C.x,3.,C.z),vec3(0,1,0))*.55)*(.80+.4*fract(iB.x*17.))*(1.-.16*uWet);
+  vL=(ringLight(C,N,(.62+.26*N.y)*uVis,sh*uSun2,1.)+uSunCol*sh*cloudShade(C)*tr+poolLight(vec3(C.x,3.,C.z),vec3(0,1,0))*.55)*(.80+.4*fract(iB.x*17.))*(1.-.16*uWet);
 #endif
   gl_Position=projectionMatrix*viewMatrix*vec4(P,1.); }`;
 const TREE_IF = HEAD + RING + `
@@ -112,8 +112,10 @@ function windows() {
   const t = new T.DataArrayTexture(d, n, n, L); t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
 }
 
-const PAINTS = [[34, [.88, .88, .85]], [15, [.86, .80, .66]], [13, [.88, .76, .42]], [10, [.62, .75, .62]], [8, [.85, .58, .55]], [7, [.80, .55, .38]], [5, [.55, .72, .82]], [3, [.62, .25, .22]]];
-const pale = c => { const h = Math.max(...c), s = (h - Math.min(...c)) / h, l = c[0] * .3 + c[1] * .6 + c[2] * .1, x = Math.min(Math.max((s - .40) / .22, 0), 1), k = .55 * (1 - x * x * (3 - 2 * x)); return [1.02, 1, .965].map((q, i) => c[i] + (l * q - c[i]) * k); };
+export const PAINTS = [[17, [.87, .87, .84]], [10, [.84, .80, .72]], [7, [.70, .66, .59]], [14, [.86, .79, .62]], [12, [.86, .72, .38]], [8, [.60, .74, .60]], [5, [.52, .70, .68]], [8, [.83, .57, .52]], [7, [.80, .55, .38]], [6, [.55, .71, .82]], [3, [.62, .25, .22]]];
+// every house its own coat: the same paint a little lighter or darker, warmer or colder
+export const coat = (c, a, b) => [c[0] * (.86 + .16 * a) * (.98 + .05 * b), c[1] * (.86 + .16 * a), c[2] * (.86 + .16 * a) * (1.03 - .08 * b)].map(x => Math.min(x, .9));
+const pale = c => { const h = Math.max(...c), s = (h - Math.min(...c)) / h, l = c[0] * .3 + c[1] * .6 + c[2] * .1, x = Math.min(Math.max((s - .40) / .22, 0), 1), k = .22 * (1 - x * x * (3 - 2 * x)); return [1.02, 1, .965].map((q, i) => c[i] + (l * q - c[i]) * k); };
 const rand = (a, b) => { const s = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return s - Math.floor(s); };
 
 export async function buildRing(ring, { u, renderer, city, M, main, refl, ground, shSt, shFar, lite, inst, quad, mat }) {
@@ -123,10 +125,10 @@ export async function buildRing(ring, { u, renderer, city, M, main, refl, ground
 
   // houses ---------------------------------------------------------------------------------------------------------
   const hp = ring.arr('h.p'), hn = ring.arr('h.n'), hh = ring.arr('h.h'), hf = ring.arr('h.f'), hg = ring.arr('h.flag'), hc = ring.arr('h.c'), hd = ring.arr('h.d'), party = ring.arr('h.party'), blocks = new Map(), casters = { P: [], I: [] }, total = PAINTS.reduce((a, q) => a + q[0], 0);
-  let at = 0; for (let i = 0; i < hn.length; i++) {
+  const deck = []; let at = 0; for (let i = 0; i < hn.length; i++) {      // deck: the roofs near the piece, for roofs.js
     const n = hn[i], p = hp.subarray(at * 2, (at + n) * 2), F = hf[i], h = hh[i] * 2, flag = hg[i], hut = flag & 2, seed = rand(p[0] * .07, p[1] * .05), plain = hd[i] > 380; let cx = 0, cz = 0; for (let k = 0; k < n; k++) { cx += p[k * 2] / n; cz += p[k * 2 + 1] / n; }
     const key = Math.round(cx / 6600) * 100 + Math.round(cz / 6600); let b = blocks.get(key); if (!b) blocks.set(key, b = { P: [], N: [], C: [], U: [], I: [], x: [1e9, 1e9, -1e9, -1e9] });
-    let q = rand(p[1], p[0]) * total, c = PAINTS[0][1]; for (const [w, col] of PAINTS) if ((q -= w) <= 0) { c = col; break; } c = hut && seed < .6 ? (seed < .3 ? [.40, .20, .13] : [.42, .40, .37]) : pale(c); const s8 = Math.floor(seed * 255), C = [...c.map(x => Math.round(Math.sqrt(x) * 255)), s8];
+    let q = rand(p[1], p[0]) * total, c = PAINTS[0][1]; for (const [w, col] of PAINTS) if ((q -= w) <= 0) { c = col; break; } c = hut && seed < .6 ? (seed < .3 ? [.40, .20, .13] : [.42, .40, .37]) : pale(coat(c, rand(p[0] * .3, 7), rand(p[1] * .3, 5))); const s8 = Math.floor(seed * 255), C = [...c.map(x => Math.round(Math.sqrt(x) * 255)), s8];
     const r = [0, 1, 2].map(k => hc[i * 3 + k] / 255), rg = r[0] * r[0] * .3 + r[1] * r[1] * .6 + r[2] * r[2] * .1, RC = [...r.map(x => Math.round(Math.sqrt(x * x * .74 + rg * .22) * 255)), s8], kind = (flag & 1 ? 32 : 0) + (F > 2 && !(flag & 4) ? 16 : 0), top = h + (hut ? 3 : F < 2 ? 8 : 20);
     const vert = (x, y, z, k, nx, ny, nz, uu, vv, col) => { b.P.push(Math.round(x), Math.round(y), Math.round(z), k); b.N.push(nx * 127, ny * 127, nz * 127, F); b.C.push(...col); b.U.push(uu, vv); return b.P.length / 4 - 1; };
     for (let k = 0; k < n; k++) { const m = (k + 1) % n, x0 = p[k * 2], z0 = p[k * 2 + 1], x1 = p[m * 2], z1 = p[m * 2 + 1], dx = x1 - x0, dz = z1 - z0, l = Math.hypot(dx, dz) || 1, nx = -dz / l, nz = dx / l, blank = party[at + k] || l < 32, nb = Math.max(Math.round(l / 64), 1) * 256, vt = top / h * F * 256, K = blank ? 2 : kind; b.x[0] = Math.min(b.x[0], x0); b.x[1] = Math.min(b.x[1], z0); b.x[2] = Math.max(b.x[2], x0); b.x[3] = Math.max(b.x[3], z0);
@@ -137,10 +139,13 @@ export async function buildRing(ring, { u, renderer, city, M, main, refl, ground
     for (const t of T.ShapeUtils.triangulateShape(pts, [])) { b.I.push(first + t[0], first + t[1], first + t[2]); if (hd[i] < 140) casters.I.push(cf + t[0], cf + t[1], cf + t[2]); }
     if (!plain && F > 1) {                                    // the stair head and the water tank; further away nobody sees them
       let bl = 0, ax = 1, az = 0; for (let k = 0; k < n; k++) { const m = (k + 1) % n, dx = p[m * 2] - p[k * 2], dz = p[m * 2 + 1] - p[k * 2 + 1], l = Math.hypot(dx, dz); if (l > bl) { bl = l; ax = dx / l; az = dz / l; } }
+      const TK = [...[.20, .205, .21].map((x, k) => Math.round(Math.sqrt((x * .8 + c[k] * .2) * (.82 + .36 * (seed * 37 % 1))) * 255)), s8];       // the tank: as tank() in materials.js
       const cube = (ox, oz, a, w, y0, y1, k, col) => { const X = cx + ax * ox - az * oz, Z = cz + az * ox + ax * oz, c4 = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => [X + ax * a * i - az * w * j, Z + az * a * i + ax * w * j]);
         for (let j = 0; j < 4; j++) { const q0 = c4[j], q1 = c4[(j + 1) % 4], ex = q1[0] - q0[0], ez = q1[1] - q0[1], l = Math.hypot(ex, ez), s = vert(q0[0], y0, q0[1], k, ez / l, 0, -ex / l, 0, 0, col); vert(q1[0], y0, q1[1], k, ez / l, 0, -ex / l, 0, 0, col); vert(q1[0], y1, q1[1], k, ez / l, 0, -ex / l, 0, 0, col); vert(q0[0], y1, q0[1], k, ez / l, 0, -ex / l, 0, 0, col); b.I.push(s, s + 1, s + 2, s, s + 2, s + 3); }
         const s = vert(...[c4[0][0], y1, c4[0][1]], k, 0, 1, 0, 0, 0, col); for (let j = 1; j < 4; j++) vert(c4[j][0], y1, c4[j][1], k, 0, 1, 0, 0, 0, col); b.I.push(s, s + 1, s + 2, s, s + 2, s + 3); };
-      if (bl > 130) { cube((seed - .5) * bl * .4, 0, 32, 26, h, h + 48, 2, C); cube((seed - .5) * bl * .4 + 6, 4, 11, 11, h + 48, h + 74, 2, [44, 45, 48, s8]); } else cube(0, 0, 11, 11, h, h + 26, 2, [44, 45, 48, s8]); }
+      if (bl > 130) { cube((seed - .5) * bl * .4, 0, 32, 26, h, h + 48, 2, C); cube((seed - .5) * bl * .4 + 6, 4, 11, 11, h + 48, h + 74, 2, TK); } else cube(0, 0, 11, 11, h, h + 26, 2, TK);
+      if (hd[i] < 260 && !hut) { const Q = [...p].map(x => x * .05), o = bl > 130 ? (seed - .5) * bl * .4 : 0, on = (x, z) => { let c = false; for (let k = 0, j = n - 1; k < n; j = k++) if (Q[k * 2 + 1] > z !== Q[j * 2 + 1] > z && x < (Q[j * 2] - Q[k * 2]) * (z - Q[k * 2 + 1]) / (Q[j * 2 + 1] - Q[k * 2 + 1]) + Q[k * 2]) c = !c; return c; };
+        const X = Q.filter((_, k) => !(k & 1)), Z = Q.filter((_, k) => k & 1), a0 = Math.min(...X), a1 = Math.max(...X), b0 = Math.min(...Z), b1 = Math.max(...Z); deck.push({ y: h * .05, dir: [ax, az], on, at: R => [a0 + (a1 - a0) * R(), b0 + (b1 - b0) * R()], avoid: [[(cx + ax * o) * .05, (cz + az * o) * .05, bl > 130 ? 2.4 : 1.2]], near: hd[i] < 90 }); } }
     at += n; }
   const win = windows(), houseM = mk(HOUSE_V, HOUSE_F, { uWin: v(win) }, two), houseD = mk(HOUSE_V, DEPTH_F, {}, two); let tris = 0; const houses = [];
   for (const b of blocks.values()) { const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Int16Array(b.P), 4)); g.setAttribute('aN', new T.BufferAttribute(new Int8Array(b.N), 4)); g.setAttribute('aC', new T.BufferAttribute(new Uint8Array(b.C), 4, true)); g.setAttribute('aU', new T.BufferAttribute(new Int16Array(b.U), 2)); g.setIndex(new T.BufferAttribute(new (b.P.length / 4 > 65535 ? Uint32Array : Uint16Array)(b.I), 1)); tris += b.I.length / 3;
@@ -184,5 +189,5 @@ export async function buildRing(ring, { u, renderer, city, M, main, refl, ground
   const cube = (x0, x1, y0, y1, z, t, k) => { const a = x0 * t, b = x1 * t; face([[a, y1, -z], [b, y1, -z], [b, y1, z], [a, y1, z]], [0, 1, 0], k); face([[x0, y0, z], [x1, y0, z], [b, y1, z], [a, y1, z]], [0, 0, 1], k); face([[x0, y0, -z], [x1, y0, -z], [b, y1, -z], [a, y1, -z]], [0, 0, -1], k); face([[x1, y0, -z], [x1, y0, z], [b, y1, z], [b, y1, -z]], [1, 0, 0], k); face([[x0, y0, -z], [x0, y0, z], [a, y1, z], [a, y1, -z]], [-1, 0, 0], k); };
   cube(-.5, .5, .14, .56, .47, 1, 0); cube(-.40, .24, .56, 1, .43, .82, 1); for (const s of [-1, 1]) { face([[.505, .30, s * .45], [.505, .30, s * .22], [.505, .46, s * .22], [.505, .46, s * .45]], [1, 0, 0], 2); face([[-.505, .32, s * .45], [-.505, .32, s * .25], [-.505, .46, s * .25], [-.505, .46, s * .45]], [-1, 0, 0], 3); }
   const bg = new T.BufferGeometry(); bg.setAttribute('position', new T.Float32BufferAttribute(cp, 4)); bg.setAttribute('aN', new T.Float32BufferAttribute(cn, 3)); bg.setIndex(ci); const cars = put(inst(bg, new Float32Array(160 * 12), 12, [['iA', 4, 0], ['iC', 4, 4], ['iD', 4, 8]], true), mk(CAR_V, CAR_F, {}, two), [main, refl]); cars.instanceCount = 0;
-  return { far, near, spill, own, row, mine, cars, max: 160, tris: Math.round(tris), blocks: blocks.size, trees: n };
+  return { deck, far, near, spill, own, row, mine, cars, max: 160, tris: Math.round(tris), blocks: blocks.size, trees: n };
 }

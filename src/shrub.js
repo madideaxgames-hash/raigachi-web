@@ -16,7 +16,7 @@ export const SHRUBS = {
 
 export function shrubGeo(kind, lod, lite) {
   const o = SHRUBS[kind], R = random(o.seed), pos = [], nor = [], uv = [], aux = [], idx = [];
-  const V = (p, n, layer, u, v, ao, id) => { const l = hypot(...n) || 1; pos.push(...p); nor.push(round(n[0] / l * 127), round(n[1] / l * 127), round(n[2] / l * 127), layer); uv.push(u, v); aux.push(round(sat(ao) * 255), round(id * 255), 255, 0); return pos.length / 3 - 1; };
+  const V = (p, n, layer, u, v, ao, id, whole) => { const l = hypot(...n) || 1; pos.push(...p); nor.push(round(n[0] / l * 127), round(n[1] / l * 127), round(n[2] / l * 127), layer); uv.push(u, v); aux.push(round(sat(ao) * 255), round(id * 255), whole ? 200 : 255, 0); return pos.length / 3 - 1; };
   if (o.leaves) {
     const n = [lite ? 20 : o.leaves, 14, 8][lod], k = [lite ? 3 : 4, 2, 1][lod], wide = [1, 1.3, 2.2][lod];
     for (let i = 0; i < n; i++) {
@@ -30,7 +30,7 @@ export function shrubGeo(kind, lod, lite) {
     // the dome: closes the bush, so few sprigs are enough
     const flat = lod === 2, m = [lite ? 8 : 12, 8, 7][lod], k = [lite ? 4 : 6, 4, 3][lod], K = flat ? 1.08 : .84;
     for (const l of L) { const g = []; for (let j = 0; j <= k; j++) { const f = mix(-.42, PI / 2, j / k), row = []; for (let i = 0; i <= m; i++) { const a = i / m * 2 * PI, n = [cos(a) * cos(f), sin(f), sin(a) * cos(f)], p = [l[0] + n[0] * l[3] * K, max(l[1] + n[1] * l[4] * K, -.02), l[2] + n[2] * l[3] * K];
-          row.push(V(p, [n[0] + (R() - .5) * .5 * flat, n[1] + .25 + (R() - .5) * .5 * flat, n[2] + (R() - .5) * .5 * flat], flat && o.bloom ? BLOOM : GREEN, i / m * 2, flat && o.bloom ? .51 + o.which * .25 + .22 * j / k : .53 + .44 * j / k, shade(p[1], n[1]) * (flat ? mix(.45, .95, R()) : .55), flat ? .15 + .55 * R() : .45)); } g.push(row); }
+          row.push(V(p, [n[0] + (R() - .5) * .5 * flat, n[1] + .25 + (R() - .5) * .5 * flat, n[2] + (R() - .5) * .5 * flat], flat && o.bloom ? BLOOM : GREEN, i / m * 2, flat && o.bloom ? .51 + o.which * .25 + .22 * j / k : .53 + .44 * j / k, shade(p[1], n[1]) * (flat ? mix(.45, .95, R()) : .55), flat ? .15 + .55 * R() : .45, true)); } g.push(row); }
       for (let j = 0; j < k; j++) for (let i = 0; i < m; i++) idx.push(g[j][i], g[j + 1][i], g[j][i + 1], g[j][i + 1], g[j + 1][i], g[j + 1][i + 1]); }
     // sprigs
     if (!flat) { const N = [lite ? 105 : 190, 34][lod], big = [lite ? 1.18 : 1, 1.75][lod], area = L.reduce((s, l) => s + l[3] * l[3], 0);

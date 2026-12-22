@@ -1,6 +1,6 @@
 // Tablets and phones: the same city and the same light, drawn cheaper. ?q=lite and ?q=full choose by hand.
 import * as T from '../vendor/three.module.js';
-import { NOISE } from './glsl.js?v=9fe80f6b';
+import { NOISE } from './glsl.js?v=1bc64950';
 
 export function isLite(r) {
   const q = new URLSearchParams(location.search).get('q'); if (q) return q === 'lite';
@@ -31,7 +31,7 @@ export function bakeNoise(r, u) {
 }
 
 // a module of a house in four parts by its materials, so that the plain walls get a short program
-const PART = k => k === 3 ? 1 : k === 4 || k === 6 ? 2 : [0, 1, 2, 8, 12, 13].includes(k) ? 0 : 3;
+const PART = k => k === 3 ? 1 : k === 4 || k === 6 ? 2 : [0, 1, 2, 8, 12, 13, 15].includes(k) ? 0 : 3;
 export function parts(g) {
   const I = g.index.array, N = g.attributes.aN, out = [[], [], [], []]; for (let i = 0; i < I.length; i += 3) out[PART(N.getW(I[i]))].push(I[i], I[i + 1], I[i + 2]);
   return out.map(l => { if (!l.length) return null; const h = new T.InstancedBufferGeometry(); for (const [k, a] of Object.entries(g.attributes)) h.setAttribute(k, a); h.setIndex(new T.BufferAttribute(new I.constructor(l), 1)); h.instanceCount = g.instanceCount; return h; });

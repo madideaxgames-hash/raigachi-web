@@ -3,12 +3,12 @@
 // each with its own shift of the wave, so the battens climb the tower as ribbons. A storey can be picked: it glows, the ones above it
 // rise and the plan inside is seen. The plan and the flats are only an example, not the client's data.
 import * as T from '../vendor/three.module.js';
-import { HEAD, LIGHT, NOISE, WATER } from './glsl.js?v=9fe80f6b';
-import { AROUND } from './around.js?v=9fe80f6b';
-import { openFlat } from './flat.js?v=9fe80f6b';
-import { plant } from './shrub.js?v=9fe80f6b';
-import { buildAntennas } from './antenna.js?v=9fe80f6b';
-import { R, AX, AZ, PER, S0, TURN, outline } from './flats.js?v=9fe80f6b';
+import { HEAD, LIGHT, NOISE, WATER } from './glsl.js?v=1bc64950';
+import { AROUND } from './around.js?v=1bc64950';
+import { openFlat } from './flat.js?v=1bc64950';
+import { BEDS, PALMS, TREES, LAMPS, UPLIGHTS, CARS, WALKS, Y, planting, buildYard } from './yard.js?v=1bc64950';
+import { buildAntennas } from './antenna.js?v=1bc64950';
+import { R, AX, AZ, PER, S0, TURN, outline } from './flats.js?v=1bc64950';
 
 const LIFT = 16, BASE = .42;
 export const AREA = Math.round((2 * (AX + R)) * (2 * (AZ + R)) - (4 - Math.PI) * R * R);
@@ -72,7 +72,7 @@ vec4 inside(vec2 p, vec3 d, float seed, float H, float wide, out float far, out 
 vec3 pane(float x, float n, float f, vec3 W, float dist, float d, bool hall){
   float i=floor(x), xx=fract(x), H=vB.y-.28, m=vS.x*PERIM, a=h1(vec2(i+vB.w*53.,f*1.3+2.)), b=h1(vec2(f*2.1+7.,i+vB.w*29.)), nz=vS.z/H-.5; int j=int(i+.5); vec2 n2=uPane[hall?j*4+2:j*2+1], t2=vec2(-n2.y,n2.x);
   float px=dist*uEnvC.w, fine=1.-smoothstep(.02,.10,px), ga=(a-.5)*.012+(xx-.5)*(.006+.010*b)+fine*sin(m*1.9+vS.z*.8+a*6.3)*.0014, gb=(b-.5)*.009+nz*(.004+.008*a)+fine*cos(vS.z*2.1+m*.5+b*6.3)*.0014;
-  vec3 N=vec3(n2.x,0.,n2.y), G=normalize(N+vec3(t2.x*ga,gb,t2.y*ga)), R=reflect(W,G), amb=mix(uHorizon,uZenith,.42); float nv=max(-dot(W,G),.02), day=coatDay(), F0=mix(uCoat.x,.21,uLampOn), F=F0+(1.-F0)*pow(1.-nv,5.), sh=sunShadow(vP,N);
+  vec3 N=vec3(n2.x,0.,n2.y), G=normalize(N+vec3(t2.x*ga,gb,t2.y*ga)), R=reflect(W,G), amb=mix(hzn(N),uZenith,.42); float nv=max(-dot(W,G),.02), day=coatDay(), F0=mix(uCoat.x,.21,uLampOn), F=F0+(1.-F0)*pow(1.-nv,5.), sh=sunShadow(vP,N);
   // the way of the mirrored ray through the balcony
   float B=hall?1.6:1.85+sin(6.28319*(2.*vS.x+f*.052)), nr=max(dot(R.xz,n2),.05), sx=vS.x+dot(R.xz,t2)*B/nr/PERIM, ph=sin(6.28319*(2.*sx+f*.052)); if(!hall) B=1.85+ph; float yy=vS.z+R.y*B/nr, aa=max(px*1.2,.006)+.01;
   float sd=dot(R,uSunDir); vec3 S=coat(around(vP,R,int(vB.w+.5),vP.y-vS.z,dist,0.),R,day)+uGlow*pow(max(sd,0.),22.)*2.2*(1.-uNight);
@@ -91,7 +91,7 @@ vec3 pane(float x, float n, float f, vec3 W, float dist, float d, bool hall){
   float cl=max(cu*.93,bl); vec3 cc=mix(vec3(.80,.77,.71),vec3(.60,.57,.54),step(.5,fract(seed*7.7)))*(bl>cu?.92:fo); I=mix(I,cc*(am2*uAmb.x*.40+uSunCol*sh*max(dot(N,uSunDir),0.)*.26+L*vec3(1.,.93,.84)*.40),cl);
   vec3 sun=uSunCol*sh*(1.-uRain)*(1.-uNight)*(smoothstep(.99925,.99985,sd)*9.+pow(max(sd,0.),260.)*1.3);
   vec3 col=I*mix(vec3(.78,.86,.84),vec3(1.02,1.,.94),uLampOn)*(1.-F)*mix(.45,1.,smoothstep(.03,.17,d))+(S*vec3(.95,1.,1.02)+sun)*F; if(gl>.001) col+=vec3(1.,.50,.14)*gl*mix(5.,1.5,uNight)*(vG.w>.5&&vG.y<.5?.30:.03);
-  return mix(col,mix(uHorizon,uVoid,.35),1.-exp(-dist*uFog*exp(-max(vP.y,0.)*.012))); }
+  return mix(col,mix(hzn(W),uVoid,.35),1.-exp(-dist*uFog*exp(-max(vP.y,0.)*.012))); }
 `;
 // a tower that stands between the camera and the open storey melts away: uHide is its number and how far it is gone
 const MELT = `uniform vec2 uHide; float melt(){ return fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715)))); }
@@ -128,22 +128,12 @@ const RAIL_F = HEAD + LIGHT + AROUND + COAT + MELT + `in vec3 vP, vN, vS, vR; fl
 void main(){ gLag=vG.z; vec3 N=normalize(vN), W=vP-cameraPosition; float dist=length(W); W/=dist; bool front=dot(N,W)<0.; if(!front) N=-N; float m=vS.x*PERIM, px=dist*uEnvC.w, fine=1.-smoothstep(.02,.10,px), i=floor(vS.x*44.), xx=fract(vS.x*44.), a=h1(vec2(i,vB.x+vB.w*31.)); vec2 t2=normalize(vec2(-N.z,N.x));
   float ga=(a-.5)*.02+fine*sin(m*2.3+vS.z*1.1+a*6.)*.002, gb=(fract(a*7.)-.5)*.014+fine*cos(m*.9+vS.z*3.)*.002;
   if(uRain>.01&&px<.02){ vec2 g=vec2(m,vS.z)*26., c=floor(g); float h=h1(c+vB.x*3.); vec2 q=fract(g)-.5-(vec2(h1(c+5.),h1(c+9.))-.5)*.4; float r=.12+.26*fract(h*9.); if(h<uRain*.5&&length(q)<r){ ga+=q.x*2.4; gb+=q.y*2.4; } }      // drops on the glass
-  vec3 G=normalize(N+vec3(t2.x*ga,gb,t2.y*ga)), R=reflect(W,G), amb=mix(uHorizon,uZenith,.42); float day=coatDay(), F0=mix(uCoat.x*.42,.085,uLampOn), F=F0+(1.-F0)*pow(1.-max(-dot(W,G),.02),5.);
+  vec3 G=normalize(N+vec3(t2.x*ga,gb,t2.y*ga)), R=reflect(W,G), amb=mix(hzn(N),uZenith,.42); float day=coatDay(), F0=mix(uCoat.x*.42,.085,uLampOn), F=F0+(1.-F0)*pow(1.-max(-dot(W,G),.02),5.);
   vec3 S=front?coat(around(vP,R,int(vB.w+.5),vP.y-vS.z,dist,clamp(log2(max(length(fwidth(R))*uTwS.z*.8,1.)),0.,5.)),R,day):amb*vec3(.16,.13,.10)+vR*.25;
   float sd=dot(R,uSunDir), sh=sd>.93?sunShadow(vP,N):0.; S+=uSunCol*sh*(1.-uRain)*(1.-uNight)*(smoothstep(.9985,.9998,sd)*5.+pow(max(sd,0.),160.)*1.);
   float w=fwidth(vS.x*44.), e=min(xx,1.-xx), post=1.-smoothstep(.006,.006+w,e), foot=1.-smoothstep(.055,.055+max(px,.01),vS.z-.05), edge=(1.-smoothstep(.0,.035,e))*fine*.5;      // posts, the metal shoe, the green of the edges
   vec3 body=amb*vec3(.20,.27,.25)+vR*.05; float al=.07+edge*.35, k=max(post*.85,foot*.9); vec3 c=mix(S*F+body*al,mix(vec3(.05,.045,.04),vec3(.17,.155,.14),foot)*(amb*.7+vR*.5),k); al=mix(F+al*(1.-F),1.,k);
-  float fg=1.-exp(-dist*uFog*exp(-max(vP.y,0.)*.012)); o=vec4(mix(c,mix(uHorizon,uVoid,.35)*al,fg),clamp(al,0.,1.)); if(abs(vB.w-uHide.x)<.5) o*=1.-uHide.y; }`;
-
-// the paved ground of the site with lawns
-const YARD_V = HEAD + `uniform vec4 uAx; in vec3 position; out vec3 vP; out vec2 vQ; void main(){ vQ=position.xz; vP=vec3(position.x*uAx.x+position.z*uAx.z,position.y,position.x*uAx.y+position.z*uAx.w); gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }`;
-const YARD_F = HEAD + LIGHT + `in vec3 vP; in vec2 vQ; uniform vec4 uBeds[7]; out vec4 o;
-void main(){ float px=length(fwidth(vP.xz)), d=1e3; for(int i=0;i<7;i++){ vec4 b=uBeds[i]; float r=min(min(b.z,b.w),3.); vec2 e=abs(vQ-b.xy)-b.zw+r; d=min(d,length(max(e,0.))+min(max(e.x,e.y),0.)-r); }
-  vec3 c; float rough=.75; vec2 q=vQ/vec2(1.8,.6); q.x+=.37*floor(q.y); vec2 j=(.5-abs(fract(q)-.5))*vec2(1.8,.6); float joint=1.-smoothstep(.008,.008+max(px,.012),min(j.x,j.y)); c=vec3(.40,.375,.34)*(.88+.22*h1(floor(q)))*(.9+.2*fbm3(vP.xz*.5))*(1.-.45*joint*(1.-clamp(px*6.,0.,1.)));
-  float kerb=1.-smoothstep(.16,.16+px,abs(d)); if(d<0.){ float n=fbm(vP.xz*.35), h=vn(vP.xz*9.); c=mix(vec3(.085,.135,.028),vec3(.15,.185,.050),n)*(.75+.5*mix(.5,h,clamp(1.-px*5.,0.,1.))); rough=.95; } c=mix(c,vec3(.55,.52,.48),kerb);
-  vec3 l=lit(vP,Surf(c,vec3(0,1,0),rough,.2,1.,0.,vec3(0))); if(uWet>.004&&d>0.&&uReflOn>.5){ vec3 V=normalize(cameraPosition-vP); float f=.08+.8*pow(1.-max(V.y,0.),4.); l=mix(l,mirror(vP,vec2(vn(vP.xz*3.)-.5)*.02,1.6),clamp(f*uWet,0.,.75)); } o=vec4(l,1.); }`;
-const BEDS = [[-1, 30, 5.5, 9], [-1, 13, 4, 3.2], [-34.5, 23, 2.6, 15], [31.8, 26, 2.4, 13], [-20, 40.5, 11, 3.2], [16, 41.6, 11, 2.4], [15, 51.5, 21, 6.6]];
-const PALMS = [[-33, 8.5], [-27, 8.5], [-11, 8.5], [-5, 8.5], [3, 8.5], [9, 8.5], [25, 8.5], [31, 8.5]], TREES = [[-1, 26, .95], [-2, 34, 1.1], [-34.5, 17, .8], [-34.5, 29, .9], [-27, 40.5, .8], [-14, 41, .75], [32, 20, .8], [31.8, 32, .9], [8, 51, .95], [22, 52, 1.05], [31, 50, .85]];
+  float fg=1.-exp(-dist*uFog*exp(-max(vP.y,0.)*.012)); o=vec4(mix(c,mix(hzn(W),uVoid,.35)*al,fg),clamp(al,0.,1.)); if(abs(vB.w-uHide.x)<.5) o*=1.-uHide.y; }`;
 
 // before the city is put together: takes the old houses, fences and trees off the site
 export function clearSite(M, city, rand, u) {
@@ -156,10 +146,14 @@ export function clearSite(M, city, rand, u) {
   const body = new T.BufferGeometry(); for (const [k, a, w] of [['position', P, 9], ['aN', N, 12], ['aC', C, 9]]) { const q = new a.constructor(keep.length * w); keep.forEach((i, j) => q.set(a.subarray(i * w, i * w + w), j * w)); body.setAttribute(k, new T.BufferAttribute(q, w / 3)); }
   const rows = {}, put = (n, a, b, s, h = s) => { const [x, z] = web(a, b); (rows[n] ??= []).push(x, .1, z, rand(a, b) * 6.28, s, h, rand(b, a), 0); };
   PALMS.forEach(([a, b], i) => put('MT_PM_V97_Roystonea_regia_01_01', a, b, .62, .66 + .08 * rand(i, 2))); TREES.forEach(([a, b, s], i) => put(i % 3 ? 'SM_Millettia_pinnata_01' : 'SM_Samanea_saman_01', a, b, s * (i % 3 ? 1.15 : .72)));
-  const shrubs = plant(BEDS, TREES, rand); for (const k in shrubs) { const q = shrubs[k], o = []; for (let i = 0; i < q.length; i += 4) { const [x, z] = web(q[i], q[i + 1]); o.push(x, .16, z, rand(q[i], q[i + 1]) * 6.28, q[i + 2], q[i + 3], rand(q[i + 1], q[i]), 0); } shrubs[k] = o; }
-  const lights = []; for (const t of TOWERS) for (const [a, b] of [[13.5, 0], [-13.5, 0], [0, 11], [0, -11]]) { const [x, z] = web(t.at[0] + a, t.at[1] + b); lights.push({ p: [x, 4.6, z], r: 15, c: [30, 20, 10.5], cone: 1, glow: .28 }); }
-  const K = .4, lamp = M.lamps[0], posts = []; [[-1, 17.5, 0], [-6.9, 34, 1], [4.8, 38, 2], [-31, 34, 3], [-7.5, 43.5, 1], [28.6, 38, 2], [-31, 11, 0], [28.6, 14, 2]].forEach(([a, b, q]) => { const [x, z] = web(a, b), w = q * 1.571 + .5, c = Math.cos(w), s = Math.sin(w), hx = lamp.head[0] * K; posts.push(x, .15, z, w, K * 1.3, K, K * 1.3, 0, 1, .62, .30, 1); lights.push({ p: [x + c * hx * 1.3, .15 + lamp.head[1] * K, z - s * hx * 1.3], r: 14, c: [19, 12.5, 6.8], cone: 1, glow: .34 }); });
-  return { off, body, lights, shrubs, lamps: (n, d) => n === lamp.name ? new Float32Array([...d, ...posts]) : d, trees: (n, d) => { const k = []; for (let i = 0; i < d.length; i += 8) if (!off(d[i], d[i + 2], .5)) k.push(...d.subarray(i, i + 8)); return new Float32Array([...k, ...(rows[n] ?? [])]); } };
+  const shrubs = planting(rand); for (const k in shrubs) { const q = shrubs[k], o = []; for (let i = 0; i < q.length; i += 5) { const [x, z] = web(q[i], q[i + 1]); o.push(x, q[i + 4], z, rand(q[i], q[i + 1]) * 6.28, q[i + 2], q[i + 3], rand(q[i + 1], q[i]), 0); } shrubs[k] = o; }
+  const lights = []; for (const t of TOWERS) for (const [a, b] of [[13.5, 0], [-13.5, 0], [0, 11]]) { const [x, z] = web(t.at[0] + a, t.at[1] + b); lights.push({ p: [x, 4.6, z], r: 15, c: [30, 20, 10.5], cone: 1, glow: .28 }); }
+  for (const [a, b, y, r, c] of LAMPS) { const [x, z] = web(a, b); lights.push({ p: [x, y, z], r, c: [c, c * .66, c * .35], cone: 1, glow: .22 }); }
+  for (const [a, b] of UPLIGHTS) { const [x, z] = web(a, b); lights.push({ p: [x, .45, z], r: 8, c: [11, 7.6, 3.9], cone: 0, glow: .10 }); }
+  const K = .4, lamp = M.lamps[0], posts = []; [[-1, 18.3, 0], [-6.9, 34, 1], [4.8, 38, 2], [-31, 34, 3], [-7.5, 43.5, 1], [28.6, 38, 2], [-31.2, 12.2, 0], [28.2, 15.5, 2]].forEach(([a, b, q]) => { const [x, z] = web(a, b), w = q * 1.571 + .5, c = Math.cos(w), s = Math.sin(w), hx = lamp.head[0] * K; posts.push(x, .15, z, w, K * 1.3, K, K * 1.3, 0, 1, .62, .30, 1); lights.push({ p: [x + c * hx * 1.3, .15 + lamp.head[1] * K, z - s * hx * 1.3], r: 14, c: [19, 12.5, 6.8], cone: 1, glow: .34 }); });
+  const along = Math.atan2(U[1], -U[0]), cars = CARS.map(c => { const [x, z] = web(c.a, c.b); return { name: c.name, x, y: Y, z, yaw: along, paint: c.paint, fade: 1, brake: 0, still: true }; });
+  const walks = WALKS.map(w => ({ ...w, p: w.p.map(q => web(...q)) }));
+  return { off, body, lights, shrubs, cars, walks, y: Y, lamps: (n, d) => n === lamp.name ? new Float32Array([...d, ...posts]) : d, trees: (n, d) => { const k = []; for (let i = 0; i < d.length; i += 8) if (!off(d[i], d[i + 2], .5)) k.push(...d.subarray(i, i + 8)); return new Float32Array([...k, ...(rows[n] ?? [])]); } };
 }
 
 export function buildTowers({ u, mat, main, refl, ground, around, shSt, shFar, lite, inst }) {
@@ -170,8 +164,7 @@ export function buildTowers({ u, mat, main, refl, ground, around, shSt, shFar, l
   const paint = FLOOR_F.replaceAll('BATTENS', NB).replace('FLAT', '1.5'), M1 = mat.mk(FLOOR_V, paint, ax, two), MD = mat.mk(FLOOR_D, HEAD + 'out vec4 o; void main(){ o=vec4(1.); }', ax, two);
   put(g, M1, main, -1); const mirrored = put(gf, M1, refl); put(lite ? gf : g, mat.mk(FLOOR_V, '#define ALONE\n' + paint, ax, two), around.scene); put(gf, MD, shFar); put(lite ? gf : g, MD, shSt); put(gr, mat.mk(FLOOR_V, RAIL_F, ax, { ...two, transparent: true, depthWrite: false, premultipliedAlpha: true }), main, 12);
   const pm = openFlat({ mat, ax, main, shadow: shSt, ball, edge: Array.from({ length: 96 }, (_, i) => { const q = outline(i / 96); return [q[0] - q[2] * .24, q[1] - q[3] * .24]; }) });
-  { const p = []; for (const [s, y] of [[SITE, .16], [LAWN, .10]]) { const [a, c] = s.u, [d, e] = s.v; p.push(a, y, d, a, y, e, c, y, e, a, y, d, c, y, e, c, y, d); for (const [x0, z0, x1, z1] of [[a, d, c, d], [c, d, c, e], [c, e, a, e], [a, e, a, d]]) p.push(x0, y, z0, x1, y, z1, x1, -.5, z1, x0, y, z0, x1, -.5, z1, x0, -.5, z0); }
-    const yg = new T.BufferGeometry(); yg.setAttribute('position', new T.Float32BufferAttribute(p, 3)); put(yg, mat.mk(YARD_V, YARD_F, { ...ax, uBeds: v(BEDS.map(q => new T.Vector4(...q))) }, two), [main, ground]); }
+  buildYard({ mat, ax, main, ground, refl, shSt, ball, inst, lite });
 
   const aerial = buildAntennas({ mat, ax, main, refl, shadow: shSt, ball: new T.Sphere(new T.Vector3(mid[0], 98, mid[1]), 48) }), roofs = () => TOWERS.forEach((t, k) => { const o = (t.first + t.n) * S; aerial.at(k, D[o], D[o + 1] + 3.1 + D[o + 3], D[o + 2], D[o + 10]); }); mirrored.push(...aerial.mirrored); roofs();
   const was = new Float32Array(list.length); let pick = null, hover = -1, moving = false, late = false, seen = [], block = false;        // was: the lifts when the shadow map was drawn

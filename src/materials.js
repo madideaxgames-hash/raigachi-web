@@ -1,9 +1,11 @@
 // The city's materials. The facade, road and roof code follows unreal/scripts/facade_kit.py and road_materials.py.
 import * as T from '../vendor/three.module.js';
-import { HEAD, LIGHT, WINDOW, WATER } from './glsl.js?v=9fe80f6b';
+import { HEAD, LIGHT, WINDOW, WATER } from './glsl.js?v=1bc64950';
 
 // pale paints fade in the sun, strong ones keep their colour
-const PALE = `vec3 pale(vec3 c){ float h=max(c.r,max(c.g,c.b)), s=(h-min(c.r,min(c.g,c.b)))/max(h,.001); return mix(c,dot(c,vec3(.3,.6,.1))*vec3(1.02,1.,.965),.55*(1.-smoothstep(.40,.62,s))); }`;
+const PALE = `vec3 pale(vec3 c){ float h=max(c.r,max(c.g,c.b)), s=(h-min(c.r,min(c.g,c.b)))/max(h,.001); return mix(c,dot(c,vec3(.3,.6,.1))*vec3(1.02,1.,.965),.22*(1.-smoothstep(.40,.62,s))); }
+// water tanks: dusty grey with some of the house's paint; real ones are black, but on pale roofs they look like a rash of dots
+vec3 tank(vec3 c, float s){ return mix(vec3(.20,.205,.21),c,.2)*(.82+.36*fract(s*37.)); }`;
 const FACADE_V = HEAD + `
 in vec3 position; in vec4 aN; in vec3 iPos; in vec4 iQuat; in vec3 iScale; in vec3 iPaint; in vec3 iTrim; in vec2 iMisc;
 out vec3 vP, vN; flat out vec3 vPaint, vTrim, vO; flat out vec2 vMisc; flat out int vK;
@@ -14,15 +16,15 @@ void main(){ vec3 p=qrot(iQuat,position*iScale)+iPos; vP=p; vN=normalize(qrot(iQ
 const FACADE = part => `#define PART ${part}
 ` + HEAD + LIGHT + WINDOW + PALE + `
 in vec3 vP, vN; flat in vec3 vPaint, vTrim, vO; flat in vec2 vMisc; flat in int vK; out vec4 o;
-const vec3 BASE[15]=vec3[15](vec3(.8),vec3(.85,.85,.82),vec3(.10,.17,.13),vec3(.015,.02,.025),vec3(.05,.06,.055),vec3(.36,.37,.38),
-  vec3(.05),vec3(.24,.12,.05),vec3(.42,.40,.37),vec3(.5),vec3(.6,.1,.1),vec3(.45,.47,.48),vec3(.025,.025,.028),vec3(.72,.73,.72),vec3(.7,.1,.1));
-const float ROUGH[15]=float[15](.9,.9,.6,.08,.55,.55,.55,.7,.9,.9,.9,.9,.45,.45,.9);
+const vec3 BASE[16]=vec3[16](vec3(.8),vec3(.85,.85,.82),vec3(.10,.17,.13),vec3(.015,.02,.025),vec3(.05,.06,.055),vec3(.36,.37,.38),
+  vec3(.05),vec3(.24,.12,.05),vec3(.42,.40,.37),vec3(.5),vec3(.6,.1,.1),vec3(.45,.47,.48),vec3(.025,.025,.028),vec3(.72,.73,.72),vec3(.7,.1,.1),vec3(.20,.205,.21));
+const float ROUGH[16]=float[16](.9,.9,.6,.08,.55,.55,.55,.7,.9,.9,.9,.9,.45,.45,.9,.75);
 void main(){
   
   vec3 N=normalize(vN); if(!gl_FrontFacing) N=-N;
   vec3 W=ue(vP), OP=ue(vO); vec3 NU=vec3(N.x,N.z,N.y);
   vec2 p=vec2(abs(NU.x)>abs(NU.y)?W.y:W.x,W.z)/100.; float Dirt=vMisc.x; vec3 CD=pale(vPaint), TR=pale(vTrim); int k=vK;
-  vec3 c=BASE[k]; float r=ROUGH[k]; vec3 emi=vec3(0); float spec=.5; float px=max(length(dFdx(p)),length(dFdy(p)));
+  vec3 c=k==15?tank(CD,Dirt):BASE[k]; float r=ROUGH[k]; vec3 emi=vec3(0); float spec=.5; float px=max(length(dFdx(p)),length(dFdy(p)));
   float bh=h1(vec2(CD.r*913.+Dirt*371.,CD.g*537.+CD.b*77.));
 #if PART==0||PART==3
   if(k==4||k==6){                                             // window grille, balcony rail: patterns with holes
@@ -42,9 +44,9 @@ void main(){
   {
 #if PART!=3
     float g=vn(p*30.), streak=fbm(vec2(p.x*4.,p.y*.35)), blot=fbm(p*.7+5.3);
-    float d=clamp(Dirt,0.,1.)*clamp(clamp(streak*1.7-.55+blot*.6-.3,0.,1.),0.,1.);
+    float d=clamp(Dirt*1.5,0.,1.)*clamp(streak*1.9-.62+blot*.6-.3,0.,1.);
     float ih=h1(floor(OP.xy*.37)+floor(OP.z*.29)*vec2(.13,.71));
-    if(k==0){ c=CD; d*=mix(.85,.38,clamp(px/.06,0.,1.)); } else if(k==1){ c=TR; d*=.6; }
+    if(k==0){ c=CD; d*=mix(.90,.72,clamp(px/.06,0.,1.)); } else if(k==1){ c=TR; d*=.6; }
 #if PART==0||PART==2
     else if(k==3){
       spec=1.; c=BASE[3]*(.8+.4*vn(p*2.))*(.6+.9*ih); bool curtain=ih>.62;
@@ -227,13 +229,13 @@ void main(){ vec2 p=vP.xz; float e=.12,d=length(cameraPosition-vP); uF=1.-smooth
 const PLAIN_V = '#define VERT\n' + HEAD + PALE + `
 in vec3 position; in vec4 aN; in vec3 iPos; in vec4 iQuat; in vec3 iScale; in vec3 iPaint; in vec3 iTrim; in vec2 iMisc;
 out vec3 vP, vN; flat out vec3 vC, vD;
-void main(){ vec3 p=qrot(iQuat,position*iScale)+iPos; vP=p; vN=normalize(qrot(iQuat,aN.xyz/127./iScale)); int k=int(aN.w+.5); float d=clamp(iMisc.x,0.,1.);
-  vC=k==0?pale(iPaint):k==1?pale(iTrim):k==2?vec3(.10,.17,.13):k==8?vec3(.42,.40,.37):k==12?vec3(.025,.025,.028):vec3(.72,.73,.72); vD=k==0?vec3(d*.85,d*.38,0.):k==1?vec3(d*.6,d*.6,0.):vec3(d,d,k==8?1.:0.);
+void main(){ vec3 p=qrot(iQuat,position*iScale)+iPos; vP=p; vN=normalize(qrot(iQuat,aN.xyz/127./iScale)); int k=int(aN.w+.5); float d=clamp(iMisc.x*1.5,0.,1.);
+  vC=k==0?pale(iPaint):k==1?pale(iTrim):k==2?vec3(.10,.17,.13):k==8?vec3(.42,.40,.37):k==12?vec3(.025,.025,.028):k==15?tank(pale(iPaint),iMisc.x):vec3(.72,.73,.72); vD=k==0?vec3(d*.90,d*.72,0.):k==1?vec3(d*.6,d*.6,0.):vec3(d,d,k==8?1.:0.);
   gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`;
 const PLAIN_F = HEAD + LIGHT + `
 in vec3 vP, vN; flat in vec3 vC, vD; out vec4 o;
 void main(){ vec3 N=normalize(vN); if(!gl_FrontFacing) N=-N; vec2 p=vec2(abs(N.x)>abs(N.z)?vP.z-uOrigin.y:vP.x+uOrigin.x,vP.y); float px=max(length(dFdx(p)),length(dFdy(p)));
-  float blot=fbm(p*.7+5.3), d=clamp(fbm(vec2(p.x*4.,p.y*.35))*1.7-.85+blot*.6,0.,1.)*mix(vD.x,vD.y,clamp(px/.06,0.,1.)); vec3 c=vC*(px<.03?.92+.16*vn(p*30.):1.);
+  float blot=fbm(p*.7+5.3), d=clamp(fbm(vec2(p.x*4.,p.y*.35))*1.9-.92+blot*.6,0.,1.)*mix(vD.x,vD.y,clamp(px/.06,0.,1.)); vec3 c=vC*(px<.03?.92+.16*vn(p*30.):1.);
   if(vD.z>.5) c=mix(c,c*.6,clamp(blot*2.-.6,0.,1.)); c*=mix(vec3(1),vec3(.42,.43,.38),d); float ao=1.;
   if(vP.y<1.){ ao=mix(.80,1.,smoothstep(0.,.7,vP.y)); c*=mix(vec3(.80,.76,.70),vec3(1),smoothstep(0.,.9,vP.y+.35*fbm3(p*3.))); }
   o=vec4(litMatte(vP,N,c,ao),1.); }`;
@@ -250,12 +252,14 @@ const FAR_F = HEAD + `flat in vec3 vC; in vec3 vL; out vec4 o; void main(){ o=ve
 export const TREE_V = HEAD + `
 in vec3 position; in vec4 aN; in vec2 uv; in vec4 aA; in vec4 iA; in vec4 iB;    // iA: place, turn; iB: scale xz, y, random, cassia
 out vec3 vP, vN; out vec3 vU; out vec4 vA; flat out vec2 vS; uniform float uWind;
-void main(){ float c=cos(iA.w),s=sin(iA.w); mat3 R=mat3(c,0,-s,0,1,0,s,0,c); vec3 p=position*iB.xyx; float hgt=p.y;
+// iB.w: cassia + 2 * leaving + 4 * when the change of the level began (1/32 s, 0 = no change), see Levels in main.js: the leaves of the new level come one by one, then the old ones go; aA.z .8: a piece that goes as a whole, its aA.y differs from corner to corner
+float gone(int w){ if(w<4) return 0.; float t=(uTime-float(w>>2)/32.)/.9, q=aA.z>.9?fract(aA.y*7.31+.37)*.8:.4, k=(w&2)==0?smoothstep(q*.75,q*.75+.12,t):1.-smoothstep(.22+q*.8,.36+q*.8,t); return aA.z>.5?1.-k:(w&2)==0?step(t,.3):step(.3,t); }
+void main(){ int w=int(iB.w+.5); float off=gone(w); if(off>.99){ gl_Position=vec4(0.,0.,-9.,1.); return; } float c=cos(iA.w),s=sin(iA.w); mat3 R=mat3(c,0,-s,0,1,0,s,0,c); vec3 p=position*iB.xyx; float hgt=p.y;
   p=R*p; float ph=iB.z*40.+iA.x*.07+iA.z*.05; float bend=hgt*hgt*.00042*uWind;
   p.xz+=vec2(sin(uTime*.9+ph)+.5*sin(uTime*2.1+ph*1.7),cos(uTime*.7+ph*1.3))*bend;
   if(aA.w>0.){ float f=uTime*1.15+aA.y*40.+ph; p+=vec3(sin(f),.8*sin(f*1.31+1.),cos(f*.87))*aA.w*aA.w*.17*uWind*iB.x; }       // a palm: the whole frond moves
   else if(aA.z>.5){ float f=uTime*(2.2+aA.y*2.)+aA.y*50.; p+=vec3(sin(f),sin(f*1.3)*.7,cos(f*.9))*.035*uWind*iB.x; }
-  p+=iA.xyz; vP=p; vN=normalize(R*(aN.xyz/127.)); vU=vec3(uv,aN.w); vA=aA; vS=vec2(iB.z,iB.w); gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`;
+  p+=iA.xyz; vP=p; vN=normalize(R*(aN.xyz/127.)); vU=vec3(uv,aN.w); vA=aA; vS=vec2(iB.z,float(w&1)); gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`;
 // the small mip levels lose thin leaves: raise the alpha with the level; a soft edge goes to the MSAA samples
 const LEAF_A = `float leafAlpha(float a, vec2 uv, bool palm){ vec2 d=fwidth(uv)*512.; float m=max(log2(max(d.x,d.y)),0.); float s=clamp((a*(1.+m*.22)-.45)/max(fwidth(a),.06)+.5,0.,1.); return palm?mix(s,clamp(a*1.9,0.,1.),clamp(m-1.,0.,1.)):s; }`;
 export const TREE_F = HEAD + LIGHT + LEAF_A + `
@@ -359,11 +363,17 @@ void main(){ float i=float(gl_InstanceID); float t=uTime*(2.6+h1(vec2(i,2.))*1.2
   vec4 m=textureLod(uMask,tileUV(P),0.); vec2 ed=tileUV(P); float ok=step(m.r,.45)*step(m.b,.5)*step(0.,min(min(ed.x,ed.y),min(1.-ed.x,1.-ed.y)))*step(h1(vec2(i,9.)),uRain); vec4 v=viewMatrix*vec4(P,1.); float sz=(.03+.05*f)*ok; v.xyz+=vec3(position.x*sz,(position.y*.5+.5)*sz*1.5,.05); vQ=vec2(position.x,position.y*.5+.5); vC=((uHorizon*.35+uZenith*.2)*mix(.8,.7,uNight)+near(P+vec3(0,.1,0))*.2)*(1.-f)*uRain*(1.-smoothstep(7.,17.,length(P-cameraPosition))); gl_Position=projectionMatrix*v; }`;
 const SPLASH_F = HEAD + `in vec2 vQ; in vec3 vC; out vec4 o; void main(){ vec2 q=vec2(abs(vQ.x),vQ.y); float a=smoothstep(.16,.0,length(q-vec2(.62,.62)))+smoothstep(.13,.0,length(q-vec2(.25,.86))); a*=.7; o=vec4(vC*a,1.); }`;
 const SKY_V = HEAD + `in vec3 position; out vec3 vD; uniform mat4 uInvVP; void main(){ vec4 a=uInvVP*vec4(position.xy,1.,1.); vD=a.xyz/a.w-cameraPosition; gl_Position=vec4(position.xy,.99999,1.); }`;
-const SKY_F = HEAD + LIGHT + `in vec3 vD; out vec4 o; uniform vec3 uMoonDir; uniform float uDisc;
+const SKY_F = HEAD + LIGHT + `in vec3 vD; out vec4 o; uniform vec3 uMoonDir; uniform float uDisc; uniform sampler2D uSkyPic;
+// clouds: a panorama (tools/web_sky.py): how much they cover, their light with the sun low in the east, high, low in the west
+vec3 clouds(vec3 c, vec3 d){ vec4 q=textureLod(uSkyPic,vec2(atan(d.z,d.x)/6.28319+uTime*.00016,pow(clamp(asin(min(d.y,1.))/1.5708,0.,1.),.6)*.998+.001),0.); if(q.r<.003) return c;
+  float low=1.-smoothstep(.12,.55,uSunAt.y), l=mix(q.b,uSunAt.x>0.?q.g:q.a,low), s=max(dot(d,uSunAt),0.); vec3 h=hzn(d);
+  vec3 cl=uSunCol*l*(mix(.86,.40,low)+.75*pow(s,6.)*(1.-q.r*.6)*low)+mix(mix(h,vec3(dot(h,vec3(.33))),.5*(1.-low)),uZenith,.45*low+.12)*(mix(.66,.42,low)+.34*l)+uGlow*low*l*.20+vec3(.030,.021,.020)*uLampOn*(1.-l);
+  return mix(c,mix(h,cl,smoothstep(0.,.16,d.y)*.75+.25),q.r*(1.-uRain)*smoothstep(.004,.05,d.y)*mix(.94,.55,uNight)); }
 void main(){ vec3 d=normalize(vD); vec3 c=skyCol(d); float s=dot(d,uSunDir); c+=uSunCol*smoothstep(.99965,.9999,s)*uDisc*(1.-uRain)*6.*smoothstep(-.02,.02,d.y);
   if(uNight*(1.-uRain)>.01&&d.y>-.05){ vec2 q=vec2(atan(d.z,d.x)*70.,d.y*90.); vec2 g=floor(q); float r=h1(g); vec2 f=fract(q)-.5-(vec2(h1(g+3.),h1(g+5.))-.5)*.7; c+=vec3(.8,.9,1.)*step(.955,r)*smoothstep(.10,.0,length(f))*uNight*(1.-uRain)*smoothstep(-.05,.3,d.y)*(.25+.5*h1(g+9.));
     float m=dot(d,uMoonDir); c+=vec3(.95,.97,1.)*uNight*(1.-uRain)*(smoothstep(.99972,.99980,m)*2.2+pow(max(m,0.),900.)*.10); }
-  if(d.y>.0){ vec2 q=d.xz/(d.y+.16)*1.3+uTime*.004; float cl=smoothstep(mix(.50,.18,uRain),mix(.82,.75,uRain),fbm(q*1.5)); c=mix(c,mix(uHorizon*1.12+uGlow*.12,uSunCol*.42+uZenith*.4,.4),cl*.55*smoothstep(.0,.25,d.y)*(1.-.75*uNight)); }
+  if(d.y>0.) c=clouds(c,d);
+  if(d.y>.0&&uRain>.01){ vec2 q=d.xz/(d.y+.16)*1.3+uTime*.004; float cl=smoothstep(mix(.50,.18,uRain),mix(.82,.75,uRain),fbm(q*1.5)); c=mix(c,mix(uHorizon*1.12+uGlow*.12,uSunCol*.42+uZenith*.4,.4),cl*.55*uRain*smoothstep(.0,.25,d.y)*(1.-.75*uNight)); }
   o=vec4(c,1.); }`;
 
 export function makeMaterials(shared, lite) {
