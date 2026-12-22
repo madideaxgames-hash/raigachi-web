@@ -22,8 +22,8 @@ export class Traffic {
   spawn(lane, s) {
     const main = lane.cls === 'primary', r = rnd(); const w = main ? [['sedan', 3], ['hatch', 4], ['small', 3], ['suv', 3], ['auto', 6], ['bus', 1.6], ['van', 1.6], ['truck', 1.2]] : [['auto', 6], ['small', 2], ['hatch', 2]];
     let k = r * w.reduce((a, x) => a + x[1], 0), name = w[0][0]; for (const [n, q] of w) { if ((k -= q) <= 0) { name = n; break; } }
-    const mi = this.models.findIndex(m => m.name === name), M = this.models[mi]; const own = ['bus', 'truck'].includes(name);
-    const c = { mi, len: M.len, lane, s, v: lane.v * .7, k: .8 + rnd() * .35, paint: name === 'auto' ? [1, 1, 1] : own ? M.color : PAINT[(rnd() * PAINT.length) | 0], next: null, brake: 0, x: 0, z: 0, yaw: 0, fade: 0 };
+    const mi = this.models.findIndex(m => m.name === name), M = this.models[mi]; const own = name === 'bus';
+    const c = { mi, len: M.len, lane, s, v: lane.v * .7, k: .8 + rnd() * .35, paint: name === 'auto' ? [1, 1, 1] : name === 'truck' ? [.56, .56, .55] : own ? M.color : PAINT[(rnd() * PAINT.length) | 0], next: null, brake: 0, x: 0, z: 0, yaw: 0, fade: 0 };
     this.pick(c); lane.cars.push(c); this.cars.push(c); return c;
   }
   pick(c) { const n = c.lane.next.map(i => this.lanes.get(i)).filter(Boolean); if (!n.length) { c.next = null; return; }

@@ -2,11 +2,11 @@
 // trees are flat pictures taken of the real models at the start, the ground is one picture, the light of the street lamps another one.
 // Data: tools/web_ring.py. Beyond the edge the city goes on in pictures: far.js.
 import * as T from '../vendor/three.module.js';
-import { unpack } from './data.js?v=117049e5';
-import { HEAD, LIGHT, WINDOW } from './glsl.js?v=117049e5';
-import { GROUND_C, TREE_V, TREE_F } from './materials.js?v=117049e5';
-import { buildFar } from './far.js?v=117049e5';
-import { breath } from './lite.js?v=117049e5';
+import { unpack } from './data.js?v=9d78bd87';
+import { HEAD, LIGHT, WINDOW } from './glsl.js?v=9d78bd87';
+import { GROUND_C, TREE_V, TREE_F } from './materials.js?v=9d78bd87';
+import { buildFar } from './far.js?v=9d78bd87';
+import { breath } from './lite.js?v=9d78bd87';
 
 export const ORBIT = 600;                                          // metres from the middle: the camera goes no further
 const TYPES = { f32: Float32Array, u32: Uint32Array, u16: Uint16Array, i8: Int8Array, u8: Uint8Array, i16: Int16Array }, v = x => ({ value: x });
@@ -88,10 +88,10 @@ const LAMP_V = HEAD + `in vec3 position; in vec4 aN; in vec4 iA; in vec3 iS; in 
 void main(){ float c=cos(iA.w),s=sin(iA.w); mat3 R=mat3(c,0,-s,0,1,0,s,0,c); vP=R*(position*iS)+iA.xyz; vN=R*(aN.xyz/127.); vC=vec4(iC.rgb,step(.5,aN.w)); gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }`;
 const LAMP_F = HEAD + RING + `in vec3 vP; flat in vec3 vN; flat in vec4 vC; out vec4 o; void main(){ vec3 c=mix(vec3(.20,.21,.21),vec3(.75),vC.a); o=vec4(veil(c*ringLight(vP,vN,.6,1.,0.)+vC.rgb*vC.a*uLampOn*14.,vP),1.); }`;
 // a car far away: two boxes with lights
-const CAR_V = HEAD + `in vec4 position; in vec3 aN; in vec4 iA, iC, iD; out vec3 vP; flat out vec3 vN; flat out vec4 vC; flat out int vK; out float vH;    // iD: length, width, height, tall
-void main(){ vec3 p=position.xyz; int k=int(position.w+.5); if(k==1) p.x=mix(p.x,sign(p.x)*.47,iD.w); p*=iD.xzy; float c=cos(iA.w),s=sin(iA.w); mat3 R=mat3(c,0,-s,0,1,0,s,0,c); vP=R*p+iA.xyz; vN=R*aN; vC=iC; vK=k; vH=position.y; gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }`;
-const CAR_F = HEAD + RING + `in vec3 vP; flat in vec3 vN; flat in vec4 vC; flat in int vK; in float vH; out vec4 o;
-void main(){ if(abs(vC.w)<.5) discard; vec3 c=vC.rgb*.8,e=vec3(0); if(vK==1&&vH<.93&&abs(vN.y)<.5) c=vec3(.03,.035,.04)+uZenith*.06; if(vK==2){ c=vec3(.6); e=vec3(1.,.93,.78)*uCarOn*6.; } if(vK==3){ c=vec3(.3,.02,.02); e=vec3(1.,.05,.03)*(uCarOn*2.2+step(vC.w,0.)*3.); }
+const CAR_V = HEAD + `in vec4 position; in vec3 aN; in vec4 iA, iC, iD; out vec3 vP; flat out vec3 vN; flat out vec4 vC; flat out int vK, vT; out float vH, vX;    // iD: length, width, height, kind (0 car, 1 bus, 2 van, 3 truck, 4 pickup, 5 auto rickshaw)
+void main(){ vec3 p=position.xyz; int k=int(position.w+.5), t=int(iD.w+.5); bool top=p.y>.9; if(k==1&&t>0) p.x=p.x<0.?(t==4?-.13:t==5?-.40:-.48):t==1?.47:t==2?(top?.24:.42):t==3?.17:t==4?(top?.13:.26):(top?.18:.30); vT=t; vX=p.x; p*=iD.xzy; float c=cos(iA.w),s=sin(iA.w); mat3 R=mat3(c,0,-s,0,1,0,s,0,c); vP=R*p+iA.xyz; vN=R*aN; vC=iC; vK=k; vH=position.y; gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }`;
+const CAR_F = HEAD + RING + `in vec3 vP; flat in vec3 vN; flat in vec4 vC; flat in int vK, vT; in float vH, vX; out vec4 o;
+void main(){ if(abs(vC.w)<.5) discard; vec3 c=vC.rgb*.8,e=vec3(0); bool side=abs(vN.y)<.5, pane=vK==1&&vH<.93&&side; if(vT==2) pane=pane&&vX>.16&&vH<.86; if(vT==3) pane=vK==0&&side&&vX>.27&&vH>.36; if(vT==5&&vK==0) c=vec3(.012,.12,.035); if(pane) c=vec3(.03,.035,.04)+uZenith*.06; if(vK==2){ c=vec3(.6); e=vec3(1.,.93,.78)*uCarOn*6.; } if(vK==3){ c=vec3(.3,.02,.02); e=vec3(1.,.05,.03)*(uCarOn*2.2+step(vC.w,0.)*3.); }
   vec3 V=normalize(cameraPosition-vP), R=reflect(-V,vN); float F=vK<2?.09+.91*pow(1.-max(dot(vN,V),0.),5.):0.; R.y=abs(R.y);
   o=vec4(veil(c*(ringLight(vP,vN,.75,farShadow(vP,vec3(0,1,0)),0.)+poolLight(vP,vN))+skyCol(R)*F*.8+e,vP),1.); }`;
 const PASS_V = `in vec3 position; out vec2 vUv; void main(){ vUv=position.xy*.5+.5; gl_Position=vec4(position.xy,0.,1.); }`;

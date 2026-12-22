@@ -1,7 +1,7 @@
 // Loads the packed piece: <name>.json (what is where) and <name>.bin (typed arrays), textures.
 import * as T from '../vendor/three.module.js';
-import { PALMS, palmGeo, palmSize, palmPaint } from './palm.js?v=117049e5';
-import { shrubPaint } from './shrub.js?v=117049e5';
+import { PALMS, palmGeo, palmSize, palmPaint } from './palm.js?v=9d78bd87';
+import { shrubPaint } from './shrub.js?v=9d78bd87';
 const TYPES = { f32: Float32Array, u32: Uint32Array, u16: Uint16Array, i8: Int8Array, u8: Uint8Array, i16: Int16Array };
 
 // tools/web_site.py packs the .bin files with gzip (the first bytes tell); a server may also have unpacked them already

@@ -1,19 +1,19 @@
 // Raigachi in the browser: a small city engine over three.js (WebGL 2). Data: tools/web_pack.py.
 import * as T from '../vendor/three.module.js';
 import { OrbitControls } from '../vendor/OrbitControls.js';
-import { loadCity } from './data.js?v=117049e5';
-import { makeMaterials } from './materials.js?v=117049e5';
-import { Pipeline } from './pipeline.js?v=117049e5';
-import { Traffic } from './traffic.js?v=117049e5';
-import { setTime } from './light.js?v=117049e5';
-import { People } from './people.js?v=117049e5';
-import { bakeSky } from './skylight.js?v=117049e5';
-import { isLite, bakeNoise, parts, breath } from './lite.js?v=117049e5';
-import { loadRing, buildRing, ORBIT } from './ring.js?v=117049e5';
-import { clearSite, buildTowers, AREA } from './towers.js?v=117049e5';
-import { Around } from './around.js?v=117049e5';
-import { SHRUBS, shrubGeo } from './shrub.js?v=117049e5';
-import { makeCard } from './card.js?v=117049e5';
+import { loadCity } from './data.js?v=9d78bd87';
+import { makeMaterials } from './materials.js?v=9d78bd87';
+import { Pipeline } from './pipeline.js?v=9d78bd87';
+import { Traffic } from './traffic.js?v=9d78bd87';
+import { setTime } from './light.js?v=9d78bd87';
+import { People } from './people.js?v=9d78bd87';
+import { bakeSky } from './skylight.js?v=9d78bd87';
+import { isLite, bakeNoise, parts, breath } from './lite.js?v=9d78bd87';
+import { loadRing, buildRing, ORBIT } from './ring.js?v=9d78bd87';
+import { clearSite, buildTowers, AREA } from './towers.js?v=9d78bd87';
+import { Around } from './around.js?v=9d78bd87';
+import { SHRUBS, shrubGeo } from './shrub.js?v=9d78bd87';
+import { makeCard } from './card.js?v=9d78bd87';
 
 const $ = id => document.getElementById(id), Q = new URLSearchParams(location.search), v = x => ({ value: x }), V3 = (...a) => new T.Vector3(...a);
 const canvas = $('c'), renderer = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false, depth: false });
@@ -156,7 +156,7 @@ if (site) lights.push(...site.lights); if (ring) lights.push(...ring.spill); { c
 // signals, cars, people ----------------------------------------------------------------------------------------------
 const tr = new Traffic(M, edge, ring ? (x, z) => 915 - Math.hypot(x, z) : edge), phases = new Float32Array(32), sigM = mat.signal({ uPhase: v(phases) }), sigId = (j, g) => { const q = tr.J.get(j); return q ? Math.min(q.i * 3 + Math.max(g, 0), 31) : 31; };
 for (const s of M.signals) { const src = city.arr(`s.${s.name}.inst`), d = new Float32Array(s.n * 12); for (let i = 0; i < s.n; i++) { d.set(src.subarray(i * 11, i * 11 + 11), i * 12); d[i * 12 + 7] = sigId(...s.who[i]); } const g = inst(city.geo(`s.${s.name}`), d, 12, PA); add(g, sigM, [main, refl]); add(g, mat.depth.prop, shSt); }
-const still = refl.children.length, MAXC = ring ? 44 : 26, farCar = 220, CA = [['iA', 4, 0], ['iC', 4, 4]], carTex = v(city.tex.cars), cars = M.cars.map((c, i) => { const g = inst(city.geo(`c.${c.name}${lite ? '.1' : ''}`, { position: 'p', aN: 'n', uv: 'u' }), new Float32Array(MAXC * 8), 8, CA, true); add(g, mat.car({ ...around?.u, uTex: carTex, uBox: v(new T.Vector4(c.x[0], c.x[1], c.w / 2, c.h)) }), [main, refl]); add(g, mat.depth.car, shDy); return g; });
+const still = refl.children.length, MAXC = ring ? 44 : 26, farCar = 220, KIND = { bus: 1, van: 2, truck: 3, suv: 4, auto: 5 }, CA = [['iA', 4, 0], ['iC', 4, 4]], carTex = v(city.tex.cars), cars = M.cars.map((c, i) => { const g = inst(city.geo(`c.${c.name}${lite ? '.1' : ''}`, { position: 'p', aN: 'n', uv: 'u' }), new Float32Array(MAXC * 8), 8, CA, true); add(g, mat.car({ ...around?.u, uTex: carTex, uBox: v(new T.Vector4(c.x[0], c.x[1], c.w / 2, c.h)) }), [main, refl]); add(g, mat.depth.car, shDy); return g; });
 const bq = new T.BufferGeometry(); bq.setAttribute('position', new T.Float32BufferAttribute([0, 0, -1, 0, 0, 1, 1, 0, 1, 0, 0, -1, 1, 0, 1, 1, 0, -1], 3)); const beams = inst(bq, new Float32Array(140 * 8), 8, CA, true); add(beams, mat.beam, main, 15);
 tr.fill(Q.has('cars') ? +Q.get('cars') : ring ? 52 : 18); tr.crowd(Q.has('people') ? +Q.get('people') : 110);
 const folk = new People({ city, M, mat, inst, add, upload, scenes: { main, refl, shDy }, list: tr.people, lite });
@@ -165,7 +165,7 @@ function moveAll(dt) {
   const n = Math.min(Math.ceil(dt / .05), 4); for (let i = 0; i < n; i++) tr.step(dt / n);
   for (const j of tr.J.values()) j.groups.forEach((_, g) => { const k = sigId(j.id, g); if (k < 31) phases[k] = tr.phase(j, g); });
   const c = new Array(cars.length).fill(0); let b = 0, w = 0; for (const q of tr.cars) { if (q.fade <= .01 || c[q.mi] >= MAXC) continue; const hyp = Math.hypot(q.x - cam.position.x, cam.position.y, q.z - cam.position.z);
-    if (ring && hyp > farCar && w < ring.max) { const m = M.cars[q.mi]; ring.cars.userData.b.array.set([q.x, 0, q.z, q.yaw, ...q.paint, q.fade * (q.brake > .5 ? -1 : 1), m.len, m.w, m.h, m.h > 1.8 ? 1 : 0], w++ * 12); if (q.name === undefined && m.name === 'auto') ring.cars.userData.b.array.set([.45, .34, .03], w * 12 - 8); }
+    if (ring && hyp > farCar && w < ring.max) { const m = M.cars[q.mi]; ring.cars.userData.b.array.set([q.x, 0, q.z, q.yaw, ...q.paint, q.fade * (q.brake > .5 ? -1 : 1), m.len, m.w, m.h, KIND[m.name] ?? 0], w++ * 12); if (q.name === undefined && m.name === 'auto') ring.cars.userData.b.array.set([.62, .40, .01], w * 12 - 8); }
     else { const a = cars[q.mi].userData.b.array, o = c[q.mi]++ * 8; a[o] = q.x; a[o + 1] = .01; a[o + 2] = q.z; a[o + 3] = q.yaw; a[o + 4] = q.paint[0]; a[o + 5] = q.paint[1]; a[o + 6] = q.paint[2]; a[o + 7] = q.fade * (q.brake > .5 ? -1 : 1); }
     if (b < 140 && hyp < 700) { const e = beams.userData.b.array, k = b++ * 8; e[k] = q.x; e[k + 1] = 0; e[k + 2] = q.z; e[k + 3] = q.yaw; e[k + 4] = M.cars[q.mi].x[1] - .2; e[k + 7] = q.fade * Math.min(Math.max(tr.rim(q.x + Math.cos(q.yaw) * 12, q.z - Math.sin(q.yaw) * 12) / 4, 0), 1); } }
   cars.forEach((g, i) => upload(g, c[i])); upload(beams, b); if (ring) upload(ring.cars, w);
