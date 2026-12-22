@@ -1,6 +1,7 @@
 // The city beyond the surroundings, to the horizon: like the wings of a stage, rows of painted houses and trees one behind another, and a ground that goes on.
 // The rows are pictures of our own far city (ring.js), taken once at the start from the side: paint, the way a wall looks, windows lit at night.
 import * as T from '../vendor/three.module.js';
+import { breath } from './lite.js?v=2ca90229';
 
 const SIDES = 6, LONG = 1024, TALL = 40, PX = 2, FRONT = 560, DEEP = 80, TILT = 3 * Math.PI / 180, v = x => ({ value: x });
 export const FIRST = 1006, LAST = 4300;                               // metres from the middle: the first row, the last one
@@ -28,7 +29,7 @@ void main(){ vec3 c=texture(uBaked,vUv).rgb; c*=c; vec4 q=texture(uRingMask,vUv)
   c=mix(c,vec3(.040,.062,.020)*(.55+.9*n),q.g*.85*(1.-q.r)); c=mix(c,roof,q.r); o=vec4(sqrt(c),1.); }`;
 
 // ctx: what ring.js has: mk(vertex, fragment, uniforms, options), put, draw(material, target, layer), renderer, houses (geometries), trees (geometry), text of the shaders, the picture of the ground
-export function buildFar({ mk, put, draw, renderer, main, lite, houses, trees, win, tu, ground, mask, HEAD, RING, PASS_V, HOUSE_V, HOUSE_F, TREE_IV, TREE_IF }) {
+export async function buildFar({ mk, put, draw, renderer, main, lite, houses, trees, win, tu, ground, mask, HEAD, RING, PASS_V, HOUSE_V, HOUSE_F, TREE_IV, TREE_IF }) {
   const W = LONG * PX, H = TALL * PX, rows = new T.WebGLArrayRenderTarget(W, H, SIDES * 3, { depthBuffer: false, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter, anisotropy: lite ? 1 : 4 }), tmp = new T.WebGLRenderTarget(W * 2, H * 2, { minFilter: T.LinearFilter, magFilter: T.LinearFilter });
   rows.texture.wrapS = T.ClampToEdgeWrapping;
 
@@ -37,7 +38,7 @@ export function buildFar({ mk, put, draw, renderer, main, lite, houses, trees, w
   const cut = (s, a, b) => { const i = s.indexOf(a); if (i < 0) throw Error('far.js: ' + a); return s.slice(0, i) + b; }, HO = ['o=vec4(sqrt(clamp(c,0.,1.)),1.); }', 'o=vec4(vec2(dot(N,uBx),N.y)*.5+.5,vis,1.); }', 'o=vec4(sqrt(min(e*.5,vec3(1))),1.); }'], TO = ['o=vec4(sqrt(clamp(c*vL.x,0.,1.)),1.); }', 'vec2 q=(vU.xy-.5)*2.; vec3 n=normalize(vec3(.75*q.x,.22+.75*q.y,.6)); o=vec4(n.xy*.5+.5,(.62+.26*n.y)*.62,1.); }', 'o=vec4(0.,0.,0.,1.); }'];
   const hs = HO.map(t => mk(HOUSE_V, cut(HOUSE_F, 'float sh=farShadow', t).replace('uniform sampler2DArray uWin;', 'uniform sampler2DArray uWin; uniform vec3 uBx;'), one, two)), tv = '#define FLAT\n' + TREE_IV.replace('vL=vec3(0);', 'vL=vec3(.80+.4*fract(iB.x*17.),0.,0.);'), ts = TO.map(t => mk(tv, cut(TREE_IF, 'o=vec4(veil(', 'if(a<.5) discard; ' + t), { ...tu, uFlat: v(0) }, two));
   const scene = new T.Scene(), hm = houses.map(g => { const o = new T.Mesh(g, hs[0]); o.matrixAutoUpdate = false; scene.add(o); return o; }), tm = new T.Mesh(trees, ts[0]); tm.matrixAutoUpdate = false; tm.frustumCulled = false; scene.add(tm);
-  for (let k = 0; k < SIDES; k++) {
+  for (let k = 0; k < SIDES; k++) { await breath(renderer);
     const a = k / SIDES * Math.PI * 2 + .3, d = new T.Vector3(Math.cos(a) * Math.cos(TILT), -Math.sin(TILT), Math.sin(a) * Math.cos(TILT)), c = new T.Vector3(Math.cos(a), 0, Math.sin(a)).multiplyScalar(FRONT + DEEP / 2), low = -Math.sin(TILT) * DEEP / 2;
     cam.position.copy(c).addScaledVector(d, -back); cam.up.set(0, 1, 0); cam.lookAt(c); cam.bottom = low; cam.top = low + TALL; cam.near = back - DEEP / 2; cam.far = back + DEEP / 2; cam.updateProjectionMatrix(); cam.updateMatrixWorld(); X.value.set(-Math.sin(a), 0, Math.cos(a));
     for (let p = 0; p < 3; p++) { for (const o of hm) o.material = hs[p]; tm.material = ts[p]; renderer.setRenderTarget(tmp); renderer.clear(); renderer.render(scene, cam); draw(copy, rows, k * 3 + p); } }

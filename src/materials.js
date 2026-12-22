@@ -1,6 +1,6 @@
 // The city's materials. The facade, road and roof code follows unreal/scripts/facade_kit.py and road_materials.py.
 import * as T from '../vendor/three.module.js';
-import { HEAD, LIGHT, WINDOW, WATER } from './glsl.js?v=dc6c2912';
+import { HEAD, LIGHT, WINDOW, WATER } from './glsl.js?v=2ca90229';
 
 // pale paints fade in the sun, strong ones keep their colour
 const PALE = `vec3 pale(vec3 c){ float h=max(c.r,max(c.g,c.b)), s=(h-min(c.r,min(c.g,c.b)))/max(h,.001); return mix(c,dot(c,vec3(.3,.6,.1))*vec3(1.02,1.,.965),.55*(1.-smoothstep(.40,.62,s))); }`;

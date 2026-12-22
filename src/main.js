@@ -1,19 +1,19 @@
 // Raigachi in the browser: a small city engine over three.js (WebGL 2). Data: tools/web_pack.py.
 import * as T from '../vendor/three.module.js';
 import { OrbitControls } from '../vendor/OrbitControls.js';
-import { loadCity } from './data.js?v=dc6c2912';
-import { makeMaterials } from './materials.js?v=dc6c2912';
-import { Pipeline } from './pipeline.js?v=dc6c2912';
-import { Traffic } from './traffic.js?v=dc6c2912';
-import { setTime } from './light.js?v=dc6c2912';
-import { People } from './people.js?v=dc6c2912';
-import { bakeSky } from './skylight.js?v=dc6c2912';
-import { isLite, bakeNoise, parts } from './lite.js?v=dc6c2912';
-import { loadRing, buildRing, ORBIT } from './ring.js?v=dc6c2912';
-import { clearSite, buildTowers, AREA } from './towers.js?v=dc6c2912';
-import { Around } from './around.js?v=dc6c2912';
-import { SHRUBS, shrubGeo } from './shrub.js?v=dc6c2912';
-import { makeCard } from './card.js?v=dc6c2912';
+import { loadCity } from './data.js?v=2ca90229';
+import { makeMaterials } from './materials.js?v=2ca90229';
+import { Pipeline } from './pipeline.js?v=2ca90229';
+import { Traffic } from './traffic.js?v=2ca90229';
+import { setTime } from './light.js?v=2ca90229';
+import { People } from './people.js?v=2ca90229';
+import { bakeSky } from './skylight.js?v=2ca90229';
+import { isLite, bakeNoise, parts, breath } from './lite.js?v=2ca90229';
+import { loadRing, buildRing, ORBIT } from './ring.js?v=2ca90229';
+import { clearSite, buildTowers, AREA } from './towers.js?v=2ca90229';
+import { Around } from './around.js?v=2ca90229';
+import { SHRUBS, shrubGeo } from './shrub.js?v=2ca90229';
+import { makeCard } from './card.js?v=2ca90229';
 
 const $ = id => document.getElementById(id), Q = new URLSearchParams(location.search), v = x => ({ value: x }), V3 = (...a) => new T.Vector3(...a);
 const canvas = $('c'), renderer = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false, depth: false });
@@ -44,7 +44,7 @@ function inst(geo, data, stride, attrs, dynamic) {
   for (const [n, s, o] of attrs) g.setAttribute(n, new T.InterleavedBufferAttribute(b, s, o)); g.instanceCount = data.length / stride; g.userData.b = b; return g;
 }
 const quad = new T.BufferGeometry(); quad.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
-const ring = town && buildRing(town, { u, renderer, city, M, main, refl, ground: under ?? new T.Scene(), shSt, shFar, lite, inst, quad, mat });        // everything around the piece
+const ring = town && await buildRing(town, { u, renderer, city, M, main, refl, ground: under ?? new T.Scene(), shSt, shFar, lite, inst, quad, mat });        // everything around the piece
 const upload = (g, n) => { const b = g.userData.b; g.instanceCount = n; g.userData.parts?.forEach(p => { if (p) p.instanceCount = n; }); b.clearUpdateRanges(); if (n) { b.addUpdateRange(0, n * b.stride); b.needsUpdate = true; } };
 
 // houses -------------------------------------------------------------------------------------------------------------
@@ -98,6 +98,7 @@ const bushes = {}; { const px = city.maskPx, gp = city.groundPx; let left = 520;
     const cl = Math.sin(a * .11) * Math.cos(b * .13) + rand(i, 3) * .9; if (cl < .25 || nearPond(nw[0] + E[0] * a + S[0] * b, nw[1] + E[1] * a + S[1] * b, 1.6)) continue; const q4 = rand(i, 4), k = q4 < .62 ? 'loose' : q4 < .78 ? 'pink' : q4 < .86 ? 'orange' : 'strap', s = (k === 'loose' ? .75 : .65) + .75 * rand(i, 6) ** 2; (bushes[k] ??= []).push(nw[0] + E[0] * a + S[0] * b, -.04, nw[1] + E[1] * a + S[1] * b, rand(i, 7) * 6.28, s * 1.15, s, rand(i, 8), 0); left--; } }
 if (site) for (const k in bushes) { const q = bushes[k], o = []; for (let i = 0; i < q.length; i += 8) if (!site.off(q[i], q[i + 2])) o.push(...q.slice(i, i + 8)); bushes[k] = o; }
 if (site) for (const k in site.shrubs) (bushes[k] ??= []).push(...site.shrubs[k]);
+await breath(renderer);
 const trees = M.trees.map(t => { const a0 = city.arr(`t.${t.name}.inst`), d0 = site ? site.trees(t.name, a0) : a0, d = new Float32Array([...d0, ...(ring?.near[t.name] ?? [])]), geo = (lite ? [0, 1, 2, 3] : [0, 1, 2]).map(l => city.geo(`t.${t.name}.${l}`, GM)), n = d.length / 8;
   let mir = null; if (lite) { add(inst(geo[2], d0, 8, TA), treeD, shSt); mir = add(inst(geo[3], d.slice(), 8, TA, true), treeM, refl); }
   else { add(inst(geo[1], d, 8, TA), treeD, shSt); add(inst(geo[2], d, 8, TA), treeM, refl); }
@@ -130,9 +131,10 @@ const fwd = V3(); function grassPlace(cam) { cam.getWorldDirection(fwd); const y
   add(b2, m, main); add(b1, m, refl); add(b1, d, [shSt, shFar]); const G = { position: 'p', aN: 'n', aC: 'c' }; add(city.geo('tower.glass', G), mat.tglass(tu), [main, refl]); add(city.geo('tower.pool', G), mat.pool(tu), main); }
 
 // the client's towers ---------------------------------------------------------------------------------------------------
-const towers = site && buildTowers({ u, mat, main, refl, ground: under, around, shSt, shFar, lite, inst }), tops = towers ? towers.towers.map(t => V3(t.x, t.top + 22, t.z)) : [];
+await breath(renderer); const towers = site && buildTowers({ u, mat, main, refl, ground: under, around, shSt, shFar, lite, inst }), tops = towers ? towers.towers.map(t => V3(t.x, t.top + 22, t.z)) : [];
 
 // street lamps, lights over doors ------------------------------------------------------------------------------------
+await breath(renderer);
 const lights = [], PA = [['iA', 4, 0], ['iS', 3, 4], ['iId', 1, 7], ['iC', 4, 8]];
 for (const l of M.lamps) { const d = city.arr(`l.${l.name}.inst`), g = inst(city.geo(`l.${l.name}`), site ? site.lamps(l.name, d) : d, 12, PA); add(g, mat.lamp, [main, refl]); add(g, mat.depth.prop, shSt);
   const hi = l.head[1] > 8; for (let i = 0; i < l.n; i++) { const o = i * 12, c = Math.cos(d[o + 3]), s = Math.sin(d[o + 3]), x = l.head[0] * d[o + 4], z = l.head[2] * d[o + 6]; if (d[o + 11] < .5) continue;
@@ -275,9 +277,15 @@ function loop(now) {
 }
 const jobs = [], view = (p, t) => { stopSpin(); cam.position.set(...p); ctl.target.set(...t); ctl.update(); };
 if (Q.get('cam')) { const a = Q.get('cam').split(',').map(Number); view(a.slice(0, 3), a.slice(3, 6)); }
-const t1 = performance.now(); u.uReflOn.value = 1; bakeSky(renderer, { scene: shSt, isTree: o => o.material === treeD, nw, E, S, W, H, picture: city.tex.ground, u });
+// The first frame sends all shapes and pictures to the card at once, and the screen stands still meanwhile. So the main scene goes there before it, in portions, drawn into a picture of 8 x 8 points
+async function warm(s, like) {
+  const rt = like.clone(), all = []; rt.setSize(8, 8); s.traverse(o => { if (o !== s && o.visible && o.geometry) all.push(o); }); for (const o of all) o.visible = false;
+  try { for (const o of all) { o.visible = true; renderer.setRenderTarget(rt); renderer.render(s, cam); o.visible = false; await breath(renderer); } } finally { for (const o of all) o.visible = true; rt.dispose(); rt.depthTexture?.dispose(); renderer.setRenderTarget(null); }
+}
+await breath(renderer); const t1 = performance.now(); u.uReflOn.value = 1; bakeSky(renderer, { scene: shSt, isTree: o => o.material === treeD, nw, E, S, W, H, picture: city.tex.ground, u });
+await breath(renderer);
 for (const [s, rt] of [[main, pipe.main], [refl, pipe.refl], [shSt, pipe.shadow], [shDy, pipe.shadowDyn], [shFar, pipe.shadowFar], ...around ? [[around.scene, around.twin], [around.ground, around.tmp]] : []]) renderer.setRenderTarget(rt), jobs.push(renderer.compileAsync(s, cam));     // the driver builds the shaders side by side
-await Promise.all(jobs); const t2 = performance.now(); frame(.016); const t3 = performance.now(); $('pro').style.width = '100%'; $('load').classList.add('off'); requestAnimationFrame(loop);
+await Promise.all(jobs); $('pro').style.width = '94%'; if (!Q.has('cold')) await warm(main, pipe.main); const t2 = performance.now(); frame(.016); const t3 = performance.now(); $('pro').style.width = '100%'; $('load').classList.add('off'); setTimeout(() => $('load').remove(), 1000); requestAnimationFrame(loop);
 if (towers) towers.flat.load().then(() => { renderer.setRenderTarget(pipe.main); const j = renderer.compileAsync(towers.flat, cam, main); renderer.setRenderTarget(null); return j; }).catch(e => console.error(e));          // the furniture comes when the city is already on the screen
 // for checks from the console: NSC.time(20), NSC.view([x,y,z],[x,y,z]), await NSC.bench()
 window.NSC = { ring, towers, card: home, flat: (id, m, move) => home.open(home.parse(id), m, move), around, site, choose: (t, f, m) => choose(t ? { t: t - 1, f: f - 1 } : null, m), set tree(x) { nearTree = x; for (const t of trees) t.lod.fill(-2); }, trees, load: { data: t1 - t0 | 0, shaders: t2 - t1 | 0, first: t3 - t2 | 0 }, rain(r, now) { setRain(!!r); if (now) { rainK = wetK = r ? .999 : .001; } }, u, scene: main, mat, cam, ctl, pipe, look, tr, renderer, lights, M, frame, time: applyTime, view, set near(x) { nearHouse = x; }, get fps() { return fps; }, lite, bench(n = 40) { const gl = renderer.getContext(), px = new Uint8Array(4), done = () => { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); }; frame(.016); done(); const a = performance.now(); for (let i = 0; i < n; i++) frame(.016); done(); return { ms: +((performance.now() - a) / n).toFixed(2), tris: renderer.info.render.triangles, calls: renderer.info.render.calls, size: [pipe.size.x, pipe.size.y] }; } };

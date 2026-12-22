@@ -1,11 +1,18 @@
 // Tablets and phones: the same city and the same light, drawn cheaper. ?q=lite and ?q=full choose by hand.
 import * as T from '../vendor/three.module.js';
-import { NOISE } from './glsl.js?v=dc6c2912';
+import { NOISE } from './glsl.js?v=2ca90229';
 
 export function isLite(r) {
   const q = new URLSearchParams(location.search).get('q'); if (q) return q === 'lite';
   const g = r.getContext(), e = g.getExtension('WEBGL_debug_renderer_info'), n = String(g.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : g.RENDERER));
   return navigator.maxTouchPoints > 0 && /adreno|mali|powervr|apple|xclipse|immortalis|maleoon|videocore/i.test(n);
+}
+
+// While the city is being built the loading screen must stay alive: after each 25 ms of work the card is let finish and the browser draws
+let since = performance.now(); const alive = !new URLSearchParams(location.search).has('cold');
+export function breath(r) {
+  if (!alive || document.hidden || performance.now() - since < 25) return; const gl = r.getContext(), f = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), q = performance.now(); gl.flush();
+  return new Promise(ok => { const look = () => { if (gl.getSyncParameter(f, gl.SYNC_STATUS) === gl.SIGNALED || performance.now() - q > 1500) { gl.deleteSync(f); since = performance.now(); ok(); } else setTimeout(look, 4); }; setTimeout(look, 0); });
 }
 
 const VS = `precision highp float; in vec3 position; out vec2 vUv; void main(){ vUv=position.xy*.5+.5; gl_Position=vec4(position.xy,0.,1.); }`;

@@ -1,7 +1,7 @@
 // The aerials on the roofs of the two towers: a mast of straight rods that cross on a twisted ring (after Shukhov's towers, the same twist as the battens of the facade),
 // a white needle with rings and a red light, dishes, a clump of whips and a fishbone. One small mesh for both roofs; it rises with the roof when a storey is opened.
 import * as T from '../vendor/three.module.js';
-import { HEAD, LIGHT } from './glsl.js?v=dc6c2912';
+import { HEAD, LIGHT } from './glsl.js?v=2ca90229';
 
 const METAL = 0, WHITE = 1, BEACON = 2, RING = 3, STONE = 4, DISH = 5, TAU = Math.PI * 2;
 const add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], sub = (a, b) => add(a, b, -1), cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = a => { const l = Math.hypot(...a) || 1; return a.map(x => x / l); };

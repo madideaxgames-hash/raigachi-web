@@ -2,10 +2,11 @@
 // trees are flat pictures taken of the real models at the start, the ground is one picture, the light of the street lamps another one.
 // Data: tools/web_ring.py. Beyond the edge the city goes on in pictures: far.js.
 import * as T from '../vendor/three.module.js';
-import { unpack } from './data.js?v=dc6c2912';
-import { HEAD, LIGHT, WINDOW } from './glsl.js?v=dc6c2912';
-import { GROUND_C, TREE_V, TREE_F } from './materials.js?v=dc6c2912';
-import { buildFar } from './far.js?v=dc6c2912';
+import { unpack } from './data.js?v=2ca90229';
+import { HEAD, LIGHT, WINDOW } from './glsl.js?v=2ca90229';
+import { GROUND_C, TREE_V, TREE_F } from './materials.js?v=2ca90229';
+import { buildFar } from './far.js?v=2ca90229';
+import { breath } from './lite.js?v=2ca90229';
 
 export const ORBIT = 600;                                          // metres from the middle: the camera goes no further
 const TYPES = { f32: Float32Array, u32: Uint32Array, u16: Uint16Array, i8: Int8Array, u8: Uint8Array, i16: Int16Array }, v = x => ({ value: x });
@@ -115,7 +116,7 @@ const PAINTS = [[34, [.88, .88, .85]], [15, [.86, .80, .66]], [13, [.88, .76, .4
 const pale = c => { const h = Math.max(...c), s = (h - Math.min(...c)) / h, l = c[0] * .3 + c[1] * .6 + c[2] * .1, x = Math.min(Math.max((s - .40) / .22, 0), 1), k = .55 * (1 - x * x * (3 - 2 * x)); return [1.02, 1, .965].map((q, i) => c[i] + (l * q - c[i]) * k); };
 const rand = (a, b) => { const s = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return s - Math.floor(s); };
 
-export function buildRing(ring, { u, renderer, city, M, main, refl, ground, shSt, shFar, lite, inst, quad, mat }) {
+export async function buildRing(ring, { u, renderer, city, M, main, refl, ground, shSt, shFar, lite, inst, quad, mat }) {
   const R = ring.meta, mk = (vs, f, uu = {}, o = {}) => new T.RawShaderMaterial({ glslVersion: T.GLSL3, defines: lite ? { LITE: 1 } : {}, vertexShader: vs.trim(), fragmentShader: f.trim(), uniforms: { ...u, ...uu }, ...o }), two = { side: T.DoubleSide };
   const put = (g, m, scenes, order = 0, sphere) => { for (const s of [scenes].flat()) { const o = new T.Mesh(g, m); o.matrixAutoUpdate = false; o.renderOrder = order; if (!sphere) o.frustumCulled = false; g.boundingSphere = sphere ?? new T.Sphere(new T.Vector3(), 1000); s.add(o); } return g; };
   u.uPool.value = ring.light;
@@ -149,7 +150,7 @@ export function buildRing(ring, { u, renderer, city, M, main, refl, ground, shSt
 
   // the ground: the same colours as on the piece, painted once --------------------------------------------------------
   const tri = new T.BufferGeometry().setAttribute('position', new T.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)), cam0 = new T.OrthographicCamera(-1, 1, 1, -1, -1, 1), draw = (m, rt, layer) => { const s = new T.Scene(), q = new T.Mesh(tri, m); q.frustumCulled = false; s.add(q); renderer.setRenderTarget(rt, layer); renderer.render(s, cam0); };
-  const G = new T.WebGLRenderTarget(2048, 2048, { depthBuffer: false, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter, anisotropy: lite ? 2 : 8 }), bake = mk(PASS_V, GROUND_BAKE, { uGroundTex: v(ring.ground), uRingMask: v(ring.mask) }, { depthTest: false, depthWrite: false }); draw(bake, G); bake.dispose(); ring.ground.dispose();
+  await breath(renderer); const G = new T.WebGLRenderTarget(2048, 2048, { depthBuffer: false, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter, anisotropy: lite ? 2 : 8 }), bake = mk(PASS_V, GROUND_BAKE, { uGroundTex: v(ring.ground), uRingMask: v(ring.mask) }, { depthTest: false, depthWrite: false }); draw(bake, G); bake.dispose(); ring.ground.dispose();
   const gm = mk(GROUND_V, GROUND_F, { uBaked: v(G.texture) }, two), gg = new T.BufferGeometry(); gg.setAttribute('position', new T.BufferAttribute(ring.arr('g.p'), 4)); gg.setIndex(new T.BufferAttribute(ring.arr('g.i'), 1)); put(gg, gm, [main, ground], 3);
   { const p = [0, -28, 0, 6], ix = []; for (let i = 0; i < 64; i++) { p.push(Math.round(Math.cos(i / 32 * Math.PI) * 19700), -28, Math.round(Math.sin(i / 32 * Math.PI) * 19700), 6); ix.push(0, i + 1, (i + 1) % 64 + 1); } const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Int16Array(p), 4)); g.setIndex(ix); put(g, gm, [main, ground], 4); }      // behind the hairlines between the pieces of the puzzle
 
@@ -158,7 +159,7 @@ export function buildRing(ring, { u, renderer, city, M, main, refl, ground, shSt
   const shotM = mk(TREE_V, TREE_F.replace(/o=vec4\(lit\(.*\),al\); }/, 'c*=vA.x*(leaf?.62+.38*clamp(N.y*.5+.6,0.,1.):.8); if(palm) c*=vec3(.56,.74,.80); al=step(.35,al); if(al<.5) discard; o=vec4(sqrt(c),1.); }'), { uTex: v(city.tex.trees), uWind: v(0) }, two), copy = mk(PASS_V, `precision highp float; uniform sampler2D uT; in vec2 vUv; out vec4 o; void main(){ o=texture(uT,vUv); }`, { uT: v(tmp.texture) }, { depthTest: false, depthWrite: false });
   for (let k = 0; k < 8; k++) { const name = order[k < 7 ? k : order.indexOf('SM_Millettia_pinnata_01')], t = M.trees.find(q => q.name === name), H = t.height, w = Math.max(t.crown[3] + Math.abs(t.crown[0]), t.crown[5] + Math.abs(t.crown[2])) * 1.08, rad = Math.hypot(H / 2, w) * .5 + Math.max(H / 2, w) * .5; kinds.push(new T.Vector4(rad, H / 2, H, w));
     const g = inst(city.geo(`t.${name}.1`, { position: 'p', aN: 'n', uv: 'u', aA: 'a' }), new Float32Array([0, 0, 0, 0, 1, 1, .5, k === 7 ? 1 : 0]), 8, [['iA', 4, 0], ['iB', 4, 4]]), s = new T.Scene(), o = new T.Mesh(g, shotM); o.frustumCulled = false; s.add(o);
-    for (let e = 0; e < 5; e++) { const a = (e + .14) * 21.5 * Math.PI / 180, d = Math.min(a, 1.565); shot.left = shot.bottom = -rad; shot.right = shot.top = rad; shot.position.set(0, H / 2 + Math.sin(d) * 50, Math.cos(d) * 50); shot.up.set(0, 1, 0); shot.lookAt(0, H / 2, 0); shot.updateMatrixWorld(); shot.updateProjectionMatrix(); renderer.setRenderTarget(tmp); renderer.clear(); renderer.render(s, shot); draw(copy, imp, k * 5 + e); } }
+    await breath(renderer); for (let e = 0; e < 5; e++) { const a = (e + .14) * 21.5 * Math.PI / 180, d = Math.min(a, 1.565); shot.left = shot.bottom = -rad; shot.right = shot.top = rad; shot.position.set(0, H / 2 + Math.sin(d) * 50, Math.cos(d) * 50); shot.up.set(0, 1, 0); shot.lookAt(0, H / 2, 0); shot.updateMatrixWorld(); shot.updateProjectionMatrix(); renderer.setRenderTarget(tmp); renderer.clear(); renderer.render(s, shot); draw(copy, imp, k * 5 + e); } }
   renderer.setRenderTarget(null); tmp.dispose(); shotM.dispose(); copy.dispose();
   const tp = ring.arr('t.p'), tk = ring.arr('t.k'), ts = ring.arr('t.s'), td = ring.arr('t.d'); let belt = 0; while (belt < td.length && td[belt] < (lite ? 25 : 45)) belt++;          // the nearest ones are real trees, see main.js
   const line = i => { const k = tk[i] & 15, s = ts[i] / 50; return [tp[i * 2] * .05, tp[i * 2 + 1] * .05, s, tk[i] > 15 ? 7 : k, rand(tp[i * 2], tp[i * 2 + 1]), 0]; }, n = td.length - belt, ti = new Float32Array(n * 6); for (let i = 0; i < n; i++) ti.set(line(belt + i), i * 6);
@@ -169,7 +170,7 @@ export function buildRing(ring, { u, renderer, city, M, main, refl, ground, shSt
   const flat = mk('#define FLAT\n' + TREE_IV, TREE_DF, { ...tu, uFlat: v(1) }, two); put(tg, flat, shFar);
   const row = (t, o) => [t.d[o], t.d[o + 2], t.d[o + 5], t.d[o + 7] > .5 ? 7 : order.indexOf(t.name), t.d[o + 6], 0], own = trees => { const a = []; for (const t of trees) for (let i = 0; i < t.n; i++) if (t.d[i * 8 + 5] * t.h > 2.5) a.push(...row(t, i * 8)); put(inst(qd, new Float32Array(a), 6, TA), flat, shFar); };       // the trees of the piece in the far shadow map
 
-  const far = buildFar({ mk, put, draw, renderer, main, lite, houses, trees: tg, win, tu, ground: G.texture, mask: ring.mask, HEAD, RING, PASS_V, HOUSE_V, HOUSE_F, TREE_IV, TREE_IF }); ring.mask.dispose();
+  const far = await buildFar({ mk, put, draw, renderer, main, lite, houses, trees: tg, win, tu, ground: G.texture, mask: ring.mask, HEAD, RING, PASS_V, HOUSE_V, HOUSE_F, TREE_IV, TREE_IF }); ring.mask.dispose();
 
   // street lamps: posts, halos ------------------------------------------------------------------------------------------
   const L = ring.arr('l'), post = [[], [], []], names = ['SM_NSC_Lamp_1000_200', 'SM_NSC_Lamp_650_100', 'SM_NSC_Lamp_550_80'], halo = [], spill = [];
